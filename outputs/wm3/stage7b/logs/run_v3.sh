@@ -4,7 +4,9 @@
 # saved round after a crash.
 cd ~/daksh_ride_world
 export CUDA_VISIBLE_DEVICES=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True OMP_NUM_THREADS=4
-export DRV2_GPU_FRAC=${DRV2_GPU_FRAC:-0.03}       # per process: 0.03 x 80 GB = 2.4 GB cap
+export DRV2_GPU_FRAC=${DRV2_GPU_FRAC:-0.019}      # per worker: 0.019 x 80 GB = 1.5 GB cap
+export DRV2_GPU_FRAC_MAIN=${DRV2_GPU_FRAC_MAIN:-0.062}   # learner: 5 GB (105M weights + Adam + activations)
+export DRV2_REUSE_EVAL0=1                         # a restart keeps the 3 h round-0 evaluation
 ITERS=30
 run() {  # tag chunk args...
   tag=$1; chunk=$2; shift 2

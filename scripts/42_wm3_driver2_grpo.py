@@ -107,9 +107,10 @@ def worker_init(key, env_tag, platform, start_policy, arch, policy_device="cpu")
               pol=_on_device(D2.make_policy(**arch).eval(), policy_device), p0=p0.eval(), asap=D2.asap_policy(), version=-1)
 
 
-def _gpu_cap():
-    """DRV2_GPU_FRAC: the share of the GPU's memory this process may use (a shared server)."""
-    f = os.environ.get("DRV2_GPU_FRAC")
+def _gpu_cap(main=False):
+    """DRV2_GPU_FRAC: the share of the GPU's memory this process may use (a shared server);
+    DRV2_GPU_FRAC_MAIN overrides it for the learner process (weights + Adam + activations)."""
+    f = os.environ.get("DRV2_GPU_FRAC_MAIN" if main and os.environ.get("DRV2_GPU_FRAC_MAIN") else "DRV2_GPU_FRAC")
     if f and torch.cuda.is_available():
         torch.cuda.set_per_process_memory_fraction(float(f))
 
@@ -332,7 +333,7 @@ def main():
     if args.feat != 2:
         arch["v"] = args.feat
     dev = torch.device(args.learn_device)
-    _gpu_cap()
+    _gpu_cap(main=True)
     pol = D2.make_policy(**arch).to(dev)
     print(f"driver policy: {sum(p.numel() for p in pol.parameters()):,} weights, {arch}", flush=True)
     ref = copy.deepcopy(pol).eval()
@@ -384,7 +385,11 @@ def main():
 
     t0, version = time.time(), it0
     save_w()
-    if not args.resume:
+    ev0 = out / f"eval_{args.tag}.csv"
+    if not args.resume and ev0.exists() and os.environ.get("DRV2_REUSE_EVAL0"):
+        evals = [pd.read_csv(ev0).query("iter == 0")]           # same seeded start policy: keep it
+        print(f"reusing round-0 evaluation ({len(evals[0])} rows)", flush=True)
+    elif not args.resume:
         evals.append(evaluate(0, version))
         pd.concat(evals).to_csv(out / f"eval_{args.tag}.csv", index=False)
     for it in range(it0 + 1, args.iters + 1):

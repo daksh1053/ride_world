@@ -655,3 +655,19 @@ Plan, one stage at a time, each with a script, PNGs and an interactive page:
 - scripts/42: `--feat 3`, `--learn-device cuda` (update on the GPU), a `DRV2_GPU_FRAC` memory cap per process, `make_policy`, and weights-only snapshots per evaluated round.
 - Runs on the shared server 'audio', GPU 1 (A100 80 GB, shared with other jobs), in ~/daksh_ride_world with a small venv (system torch 2.11 plus numpy 2.5.3 / pandas 3.0.6 / numba 0.67 to read the start states). It copies only the ~630 MB it needs.
 - Launcher: outputs/wm3/stage7b/logs/run_v3.sh. drv3_100m uses lr 1e-4, target-kl 0.03, DRV2_CHUNK 8,4, workers 2 SF + 1 Pune, a 2.4 GB cap per process, and 30 rounds. Started 2026-12-01 19:24 IST, using ~4.9 GB of GPU 1 during the round-0 evaluation.
+
+## Deterministic dispatch for the semester-1 claim: CCD (2026-12-02)
+- Professor asked for something new to claim (the simulator and the ML models use existing tools). A first design, LAFA
+  (world/hd/lafa.py: zone look-ahead flow + fair assignment, after Rec2Assign, ICDE 2026), was rejected as too close to
+  that paper and zone-based; its runs were stopped.
+- CCD, Contest-Credit Dispatch (world/hd/ccd.py; write-up outputs/ccd/ALGORITHM.md): per rider, a contest of drivers within
+  best pickup + slack (60 s, shrinking to 0 after the rider has waited 5 min); priority = minutes since last trip (not reset
+  by rejections) + zero-sum contest credits (deficit round robin over fares); assortative value allocation (priority rank x
+  relative fare); one lexicographic Hungarian matching. Repositioning unchanged, so only who gets which ride differs.
+- Driver happiness measured identically for all policies (scripts/49_ccd_season.py wrapper): envy events (a driver free >= 5 min
+  longer and within 60 s watches the ride go to the winner), closer-driver-skipped, wait between trips.
+- One SF day (tuning seed 11): nearest driver wait 2.90 min, envy 0.99 per driver-hour; CCD 30 s 2.98 / 0.47; CCD 60 s 3.13 / 0.21;
+  longest-waiting-first 5.82 / 0.00 with riders served .903 -> .815. Preference filter and multiplicative fairness hurt; dropped.
+- Running: 11 policies x SF, Pune x seeds 21-23 x 7 days (outputs/ccd/run_all.sh); report scripts/50_ccd_report.py.
+- Slides: /home/daksh/Desktop/btp/BTP Semester 1 - Fair Dispatch and World Model.pptx (generator slides/build.js), with
+  placeholders for the CCD seasons and the 105M v3 driver policy.

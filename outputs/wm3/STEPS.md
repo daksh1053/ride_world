@@ -671,3 +671,27 @@ Plan, one stage at a time, each with a script, PNGs and an interactive page:
 - Running: 11 policies x SF, Pune x seeds 21-23 x 7 days (outputs/ccd/run_all.sh); report scripts/50_ccd_report.py.
 - Slides: /home/daksh/Desktop/btp/BTP Semester 1 - Fair Dispatch and World Model.pptx (generator slides/build.js), with
   placeholders for the CCD seasons and the 105M v3 driver policy.
+
+### CCD held-out seasons (2026-12-02, main runs done)
+
+`scripts/49_ccd_season.py` × 24 (baseline, ccd δ=60, ccd_d30, fifo × SF/Pune × seeds 21–23 × 7 days), report `scripts/50_ccd_report.py`
+→ `outputs/ccd/50_summary.csv`, `50_frontier.png`, `50_season.png`, `50_bars.png`, `ccd_report.html`. Paired by seed vs nearest driver:
+
+| | SF ccd 30 s | SF ccd 60 s | SF queue | Pune ccd 30 s | Pune ccd 60 s | Pune queue |
+|---|---|---|---|---|---|---|
+| envy / driver-h (base 1.20 / 0.32) | −51% | −80% | −100% | −46% | −73% | −91% |
+| rider wait, min | +0.06 | +0.23 | +2.57 | +0.02 | +0.09 | +3.57 |
+| riders served, pts | −0.1 | −0.2 | −7.7 | 0.0 | −0.1 | −22.0 |
+| net/h lowest 10% | +4.6% | +7.8% | −0.4% | +8.7% | +12.9% | −32% |
+| Jain | +.010 | +.015 | +.022 | +.009 | +.013 | −.075 |
+| closer driver skipped / h | 0 | 0 | 14.3 | 0 | 0 | 11.0 |
+| quits / 7 days | +0.4 | +0.2 (n.s.) | +0.9 | −0.8 | −0.8 | +23.7 |
+
+All CCD envy/wait/income/Jain/Gini differences are beyond 2 s.e. Closer-skipped is zero by construction (δ = 60 s bound).
+Deck: slides 16–17 filled (frontier + table, season plot), slide 41 CCD column filled; ablations (42 runs) still running.
+
+### drv3_100m on audio (2026-12-02)
+
+7 attempts (12-01 19:24 → 12-02 02:59) never finished round 1: workers capped at 1.5 GB OOMed in warm-up world steps
+(SF at demand ×3) and the group retry gave up after 20 tries. Restarted 03:10 with workers 1+1 at 2.2 GB
+(`DRV2_GPU_FRAC=0.028`), learner 5 GB; ~6.7 GB used, no OOM in the first 15 min.

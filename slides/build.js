@@ -384,7 +384,7 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
 // preliminary results
 {
   const s = content("CCD · first results (one SF day, tuning seed)", "One knob trades a few seconds of rider wait for far less queue-jumping",
-    "Preliminary: one San Francisco day on the tuning seed. With 30 s of slack, envy halves for about 5 seconds of extra rider wait; with 60 s it falls by about 80% for about 15 seconds. Riders served stay at 90%. Longest-waiting-first removes envy but loses 9 points of riders served and doubles waits. The full held-out evaluation replaces these numbers.");
+    "Preliminary: one San Francisco day on the tuning seed. With 30 s of slack, envy halves for about 5 seconds of extra rider wait; with 60 s it falls by about 80% for about 15 seconds. Riders served stay at 90%. Longest-waiting-first removes envy but loses 9 points of riders served and doubles waits. The held-out seasons on the next slide replace these numbers.");
   const cats = ["Nearest", "CCD 0 s", "CCD 30 s", "CCD 60 s", "CCD 90 s", "Queue"];
   const chartBase = (title) => ({ x: 0, y: 0, w: 0, h: 0, showTitle: true, title, titleFontSize: 13, titleColor: NAVY, titleFontFace: "+mn-lt",
     showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: 11, dataLabelColor: INK2, dataLabelFontFace: "+mn-lt",
@@ -402,13 +402,28 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
   foot(s, "outputs/ccd/test/sf_*.csv · preliminary, one day; the season results follow");
 }
 {
-  const s = content("CCD · held-out evaluation", "Seasons on held-out seeds: the trade-off frontier and ablations",
-    "These boxes are filled from scripts/50_ccd_report.py once the 66 seasons finish (outputs/ccd/50_frontier.png, 50_bars.png, 50_season.png, ccd_report.html).");
-  placeholder(s, 0.6, 1.8, 6.0, 2.6, "Frontier: rider wait vs envy and vs lowest-10% income", "Every policy as a point, mean ± s.e. over 3 seeds × 7 days, SF and Pune (outputs/ccd/50_frontier.png)");
-  placeholder(s, 6.7, 1.8, 6.0, 2.6, "Paired differences vs the nearest-driver rule", "Riders served, wait, envy, wait between trips, income p10, Jain, quits; green/red beyond 2 s.e. (ccd_report.html)");
-  placeholder(s, 0.6, 4.55, 6.0, 2.1, "Over the season", "Envy, lowest-10% income, riders served and driver pool by day (50_season.png)");
-  placeholder(s, 6.7, 4.55, 6.0, 2.1, "Ablations: which part helps", "No value allocation, no credits, credits only, preference filter (vs full CCD)");
-  foot(s, "scripts/49_ccd_season.py, 50_ccd_report.py · running: 11 policies × 2 cities × 3 seeds × 7 days");
+  const s = content("CCD · held-out evaluation", "Seven-day seasons: envy falls 73–80% for 5–14 s of rider wait",
+    "Held-out seeds 21-23, 7-day seasons with driver churn, paired by seed against the nearest-driver rule (same people, same demand). Differences are means over 3 seeds; all CCD differences in envy, wait, lowest-10% income, Jain and Gini are beyond 2 standard errors. CCD with 60 s slack: envy -80% SF, -73% Pune; rider wait +0.23 min SF, +0.09 min Pune; riders served unchanged (-0.2 / -0.1 points); lowest-10% net per hour +7.8% SF, +12.9% Pune. The closer-driver-skipped count is exactly zero by construction. Quits: SF +0.2 +- 0.1 drivers (of 1300, not significant), Pune -0.8 +- 0.5. Longest-waiting-first removes envy but loses 8 (SF) to 22 (Pune) points of riders served and lowers Pune's lowest incomes by a third; Pune quits nearly double.");
+  img(s, "50_frontier.png", 0.45, 1.65, 6.75, 5.2, "Frontier: rider wait vs envy and vs lowest-10% income, SF and Pune");
+  table(s, [["Change vs nearest", "SF 30 s", "SF 60 s", "SF queue", "Pune 30 s", "Pune 60 s", "Pune queue"],
+    ["Envy / driver-hour", "−51%", "−80%", "−100%", "−46%", "−73%", "−91%"],
+    ["Rider wait (min)", "+0.06", "+0.23", "+2.57", "+0.02", "+0.09", "+3.57"],
+    ["Riders served (pts)", "−0.1", "−0.2", "−7.7", "0.0", "−0.1", "−22.0"],
+    ["Net/h, lowest 10%", "+4.6%", "+7.8%", "−0.4%", "+8.7%", "+12.9%", "−32%"],
+    ["Jain (income)", "+.010", "+.015", "+.022", "+.009", "+.013", "−.075"],
+    ["Gini (net pay)", "−.006", "−.009", "−.011", "−.006", "−.009", "+.042"],
+    ["Closer driver skipped / h", "0", "0", "14.3", "0", "0", "11.0"],
+    ["Quits over 7 days", "+0.4", "+0.2", "+0.9", "−0.8", "−0.8", "+23.7"]],
+    { x: 7.3, y: 1.75, w: 5.45, colW: [1.55, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65], fontSize: 9.5, rowH: 0.34 });
+  card(s, 7.3, 5.15, 5.45, 1.55, "Reading", "CCD keeps riders served and moves along a steep frontier: most of the envy goes for seconds of wait, and the lowest earners gain. The queue reaches zero envy only by giving up riders.", { bodySize: 11.5, dark: true });
+  foot(s, "outputs/ccd/50_summary.csv, 50_frontier.png · seeds 21–23 × 7 days, paired by seed · nearest-driver base: envy 1.20 (SF) / 0.32 (Pune) per driver-hour");
+}
+{
+  const s = content("CCD · over the season", "The gains hold every day, and the driver pool does not shrink",
+    "Daily means over 3 held-out seeds. Envy under the nearest-driver rule rises during the week as the pool grows; CCD stays flat and low. The lowest-10% income line is above the baseline on every day in both cities. Riders served overlap with the baseline; the queue sits 7-22 points lower. Pune's pool ends larger under CCD 60 s than under the baseline.");
+  img(s, "50_season.png", 0.6, 1.7, 12.1, 3.65, "Envy, lowest-10% income, riders served and driver pool by day, SF and Pune");
+  placeholder(s, 0.6, 5.45, 12.1, 1.4, "Ablations: which part helps", "No value allocation, no credits, credits only, preference filter, slack 0/90/180 s (vs full CCD) — 42 seasons still running");
+  foot(s, "outputs/ccd/50_season.png");
 }
 
 // ================================================================== SOLUTION B
@@ -674,15 +689,15 @@ divider("05", "Evaluations", "Is the learned model really a world model? And how
 {
   const s = content("Evaluation · both solutions, one yardstick", "The final comparison: deterministic rule vs learned agents vs today's rule",
     "Planned joint evaluation. Same simulator, same seasons, same metrics. CCD numbers come from the running season experiment; the driver-agent numbers from the 105M run and its simulator test.");
-  table(s, [["Metric (season, held-out seeds)", "Nearest driver", "CCD (δ = 30 / 60 s)", "Driver agents (0.6M)", "Driver agents (105M v3)"],
-    ["Riders served", "baseline", "pending", "+12% pickups SF (demand ×3 market)", "pending"],
-    ["Rider wait", "baseline", "pending", "+0.3 to 0.45 min", "pending"],
-    ["Envy events per driver-hour", "≈ 1.0 (SF day)", "pending", "to measure", "pending"],
-    ["Net per hour, lowest 10%", "baseline", "pending", "to measure", "pending"],
-    ["Fairness of income (Jain, Gini)", "baseline", "pending", "to measure", "pending"],
-    ["Drivers quitting over the season", "baseline", "pending", "to measure", "pending"]],
-    { x: 0.6, y: 1.8, w: 12.1, colW: [3.1, 2.0, 2.3, 2.5, 2.2], fontSize: 12.5, rowH: 0.5 });
-  placeholder(s, 0.6, 5.55, 12.1, 1.05, "Filled in after the CCD seasons and the 105M evaluation finish", null);
+  table(s, [["Metric (season, held-out seeds)", "Nearest driver", "CCD (δ = 60 s)", "Driver agents (0.6M)", "Driver agents (105M v3)"],
+    ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "+12% pickups SF (demand ×3 market)", "pending"],
+    ["Rider wait", "baseline", "+0.23 / +0.09 min", "+0.3 to 0.45 min", "pending"],
+    ["Envy events per driver-hour", "1.20 / 0.32", "−80% / −73%", "to measure", "pending"],
+    ["Net per hour, lowest 10%", "baseline", "+7.8% / +12.9%", "to measure", "pending"],
+    ["Fairness of income (Jain, Gini)", "baseline", "Jain +.015 / +.013", "to measure", "pending"],
+    ["Drivers quitting over the season", "baseline", "+0.2 / −0.8 (n.s.)", "to measure", "pending"]],
+    { x: 0.6, y: 1.75, w: 12.1, colW: [3.1, 2.0, 2.3, 2.5, 2.2], fontSize: 12.5, rowH: 0.45 });
+  placeholder(s, 0.6, 5.3, 12.1, 1.45, "Driver-agent columns filled in after the 105M run and its season test finish", "CCD column: 7-day seasons, seeds 21–23, SF / Pune, paired differences vs nearest driver");
   foot(s, "outputs/ccd/ccd_report.html · outputs/wm3/stage7b");
 }
 
@@ -707,7 +722,7 @@ section("Closing");
 {
   const s = content("Next steps", "From here to the final evaluation",
     "Ordered by what the semester evaluation needs first: finish the CCD seasons and the 105M run, then compare both on one yardstick, then fix the world model's known gaps.");
-  table(s, [["#", "Step", "Why"], ["1", "Finish CCD seasons; report frontier and ablations", "Evidence for the new algorithm on held-out seeds"],
+  table(s, [["#", "Step", "Why"], ["1", "Finish the CCD ablations (main seasons done)", "Which part of CCD buys the gain"],
     ["2", "Finish the 105M v3 driver policy; simulator test", "Does realism teach drivers when to wait?"],
     ["3", "Joint evaluation: CCD vs driver agents vs nearest driver", "One yardstick for both solutions"],
     ["4", "CCD inside the world model: train drivers against CCD", "How drivers adapt when competition is settled fairly"],

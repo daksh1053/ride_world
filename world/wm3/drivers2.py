@@ -44,6 +44,11 @@ M_MOVES = 3
 OPT_F = 16
 MOVE_F = 9
 OWN_F = 19
+# richer observation (feature version 3): the v2 features first, then these extra columns, so a
+# v2 policy (and the ASAP rule) reads its own inputs unchanged from v3 features
+FEAT_V = 2
+OPT_X, MOVE_X, OWN_X = 8, 3, 16
+NZ, ZONE_F = 12, 10        # zone tokens: the driver's 12 nearest zones (local heat map), 10 features each
 FREE_EVERY = 10          # epochs (5 min) between decisions of idle drivers without a menu
 FREE_PHASE = 5           # ... at e % 10 == 5, between the platform's repositioning rounds (e % 10 == 0)
 MOVE_MAX_MIN = 15.0
@@ -53,11 +58,12 @@ RO.KIND.setdefault("mix", max(RO.KIND.values()) + 1)
 CFG = {"scheme": None, "key": None, "market": None}
 
 
-def configure(key, market, scheme, K_menu=K, share=1, batch=1):
+def configure(key, market, scheme, K_menu=K, share=1, batch=1, feat=2):
     """The market for this process: pay scheme; menus of length K_menu, each request on the menus of
-    its `share` best-scored drivers, sent every `batch` epochs."""
-    global K
+    its `share` best-scored drivers, sent every `batch` epochs; driver feature version `feat`."""
+    global K, FEAT_V
     K = int(K_menu)
+    FEAT_V = int(feat)
     CFG.update(key=key, market=market, scheme=scheme)
     D1.set_menu_size(K, "exclusive", share, batch)
 
@@ -139,6 +145,7 @@ class DriverPolicy2(nn.Module):
     def forward(self, opt, mov, own, omask, mmask):
         """opt (B, K, OPT_F), mov (B, M, MOVE_F), own (B, OWN_F), masks (B, K) / (B, M) ->
         logits (B, 1 + K + M): [wait, options, moves]."""
+        opt, mov, own = opt[..., :OPT_F], mov[..., :MOVE_F], own[..., :OWN_F]    # v3 features: read the v2 part
         B, k, m = opt.shape[0], opt.shape[1], mov.shape[1]
         oe = own[:, None]
         x = torch.cat([self.own(own)[:, None] + self.typ[0],
@@ -152,6 +159,54 @@ class DriverPolicy2(nn.Module):
         lo = lo.masked_fill(~omask, float("-inf"))
         lm = lm.masked_fill(~mmask, float("-inf"))
         return torch.cat([lw[:, None], lo, lm], -1)
+
+
+class DriverPolicy3(nn.Module):
+    """Feature version 3: the driver token (own v2 + v3 features), one token per option and per move
+    (with the driver's features appended) and NZ zone tokens, a local heat map around the driver.
+    Zone tokens arrive flattened at the end of `own` so that every caller keeps one signature."""
+
+    def __init__(self, h=64, layers=2, heads=4, v=3):
+        super().__init__()
+        own_f, opt_f, mov_f = OWN_F + OWN_X, OPT_F + OPT_X, MOVE_F + MOVE_X
+        mlp = lambda i: nn.Sequential(nn.Linear(i, h), nn.GELU(), nn.Linear(h, h))  # noqa: E731
+        self.own, self.opt, self.mov, self.zon = mlp(own_f), mlp(opt_f + own_f), mlp(mov_f + own_f), mlp(ZONE_F)
+        self.typ = nn.Parameter(torch.zeros(4, h))
+        layer = nn.TransformerEncoderLayer(h, heads, 4 * h, dropout=0.0, batch_first=True, norm_first=True)
+        self.mix = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.norm = nn.LayerNorm(h)
+        self.head = nn.ModuleList([nn.Linear(h, 1) for _ in range(3)])        # wait, option, move
+        for m in self.head:
+            nn.init.zeros_(m.weight)
+            nn.init.zeros_(m.bias)
+        self.b_wait = nn.Parameter(torch.tensor(-3.0))
+        self.b_move = nn.Parameter(torch.tensor(-8.0))
+        self.w_rank = nn.Parameter(torch.tensor(-2.0))     # starts as "take the platform's first option"
+
+    def forward(self, opt, mov, own, omask, mmask):
+        B, k, m = opt.shape[0], opt.shape[1], mov.shape[1]
+        own_f = OWN_F + OWN_X
+        zt = own[:, own_f:].reshape(B, NZ, ZONE_F)
+        own = own[:, :own_f]
+        zmask = zt[..., -1] > 0.5
+        oe = own[:, None]
+        x = torch.cat([self.own(own)[:, None] + self.typ[0],
+                       self.opt(torch.cat([opt, oe.expand(-1, k, -1)], -1)) + self.typ[1],
+                       self.mov(torch.cat([mov, oe.expand(-1, m, -1)], -1)) + self.typ[2],
+                       self.zon(zt) + self.typ[3]], 1)
+        pad = torch.cat([torch.zeros(B, 1, dtype=torch.bool, device=opt.device), ~omask, ~mmask, ~zmask], 1)
+        y = self.norm(self.mix(x, src_key_padding_mask=pad))
+        lw = self.head[0](y[:, 0])[:, 0] + self.b_wait
+        lo = self.head[1](y[:, 1:1 + k])[..., 0] + self.w_rank * opt[..., 0]
+        lm = self.head[2](y[:, 1 + k:1 + k + m])[..., 0] + self.b_move
+        lo = lo.masked_fill(~omask, float("-inf"))
+        lm = lm.masked_fill(~mmask, float("-inf"))
+        return torch.cat([lw[:, None], lo, lm], -1)
+
+
+def make_policy(h=64, layers=2, heads=4, v=2):
+    """A driver policy for feature version v (2: DriverPolicy2, 3: DriverPolicy3)."""
+    return DriverPolicy3(h, layers, heads) if int(v) == 3 else DriverPolicy2(h, layers, heads)
 
 
 def asap_policy():
@@ -246,6 +301,93 @@ def features(W, drivers, menu_rows, mi):
                   T.home_pull[d] / E0 * 30, tt[dz, hz] / 3600, (t - W.idle_since[d]) / 600, np.log1p(prospect[dz]),
                   W.surge[dz, W.d_mode[d]] - 1, W.kappa[d] / kap_med - 1, *np.eye(3)[W.d_mode[d]], last_h / 3,
                   float(len(rows) == 0), np.log1p(pend[dz]), float(dz == hz), 1.0]
+    if FEAT_V == 3:
+        return _extend3(W, drivers, menu_rows, opt, mov, own, om, mm, zones, payx)
+    return opt, mov, own, om, mm, zones, payx
+
+
+def _decayed(W, name, d, tau=1800.0):
+    v, u = getattr(W, name + "_v", None), getattr(W, name + "_u", None)
+    if v is None or len(v) != W.nD:
+        return 0.0
+    return float(v[d] * np.exp(-(W.t - u[d]) / tau))
+
+
+def _bump(W, name, d, tau=1800.0):
+    if getattr(W, name + "_v", None) is None or len(W.__dict__[name + "_v"]) != W.nD:
+        setattr(W, name + "_v", np.zeros(W.nD))
+        setattr(W, name + "_u", np.zeros(W.nD))
+    v, u = W.__dict__[name + "_v"], W.__dict__[name + "_u"]
+    v[d] = v[d] * np.exp(-(W.t - u[d]) / tau) + 1.0
+    u[d] = W.t
+
+
+def _extend3(W, drivers, menu_rows, opt, mov, own, om, mm, zones, payx):
+    """Feature version 3: what a real driver's app and experience add to the v2 view.
+    Options: demand forecast, competing idle drivers and surge where the ride ends, pay per km, how long
+    the rider has waited, time left in the shift after the ride, ending near home late in the shift, and
+    its net per minute against the menu's best. Moves: forecast and idle drivers there. Driver: time of
+    day and day type, when the next menu comes, earnings rate, time since its last trip, its acceptance
+    rate, recent declines and moves, and supply / demand / forecast within 5, 10 and 15 min. Plus a local
+    heat map: NZ zone tokens for the nearest zones."""
+    R, g, t = W.R, W.g, W.t
+    h = int(t // 3600) % 24
+    tt = R.zone_tt[W.daytype, h]
+    E0 = W.money
+    T = types_of(W)
+    Z = R.Z
+    Hh = np.array(W.hist) if W.hist else np.zeros((0, 4))
+    rec = np.bincount(Hh[(Hh[:, 0] >= t - 1800) & (Hh[:, 3] > 0), 1].astype(int), minlength=Z).astype(float) if len(Hh) else np.zeros(Z)
+    idle = np.bincount(g.zone[W.node[W.st == RO.IDLE]], minlength=Z).astype(float)
+    pend = np.bincount([g.zone[q["origin"]] for q in W.req.values() if q["status"] == "pending"], minlength=Z).astype(float)
+    fc = getattr(W, "last_rate", None)
+    fc = (np.asarray(fc, float) * 20 if fc is not None and len(fc) == Z else rec / 3)    # expected requests per 10 min
+    lf = np.log1p
+    n = len(drivers)
+    ox = np.zeros((n, K, OPT_X), np.float32)
+    mx = np.zeros((n, M_MOVES, MOVE_X), np.float32)
+    wx = np.zeros((n, OWN_X), np.float32)
+    zt = np.zeros((n, NZ, ZONE_F), np.float32)
+    trips = getattr(W, "trips", [])
+    last_end = {}
+    for x in trips:
+        last_end[x["driver"]] = max(last_end.get(x["driver"], -1e9), x["t"])
+    seen, took = getattr(W, "acc_seen", None), getattr(W, "acc_took", None)
+    for i, d in enumerate(drivers):
+        d = int(d)
+        dz = int(g.zone[W.node[d]])
+        hz = int(W.home_zone[d])
+        left_min = shift_left_h(W, d) * 60
+        rows = menu_rows[i][:K]
+        for j, k in enumerate(rows):
+            q = W.req[int(k)]
+            end = int(g.zone[R.gw_pos[q["ext"]]]) if q["ext"] >= 0 else int(g.zone[q["dest"]])
+            pick, trip, km = opt[i, j, 1] * 10, opt[i, j, 2] * 30, opt[i, j, 12] * 10
+            ox[i, j] = [lf(fc[end]), lf(idle[end]), W.surge[end, W.d_mode[d]] - 1, payx[i, j] / max(km, 0.5) / E0,
+                        (t - q["created"]) / 600, (left_min - pick - 1 - trip) / 60,
+                        float(left_min < 60) * (1 - min(tt[end, hz] / 1800, 1.0)), 0.0]
+        if len(rows):
+            v = opt[i, :len(rows), 6]
+            ox[i, :len(rows), 7] = v - v.max()
+        for j in range(M_MOVES):
+            z = int(zones[i, j])
+            if z >= 0:
+                mx[i, j] = [lf(fc[z]), lf(idle[z]), lf(fc[z]) - lf(fc[dz])]
+        m5, m10, m15 = tt[dz] <= 300, tt[dz] <= 600, tt[dz] <= 900
+        online_h = (t - W.online_since[d]) / 3600 if np.isfinite(W.online_since[d]) else 0.0
+        rate = float(W.income[d]) / max(online_h, 0.25) / (HOURLY[W.key] * E0)
+        acc = (took[d] + 1) / (seen[d] + 1) if seen is not None and len(seen) == W.nD else 1.0
+        wx[i] = [np.sin(2 * np.pi * t / 86400), np.cos(2 * np.pi * t / 86400), float(W.daytype),
+                 (W.e % D1.BATCH) / max(D1.BATCH, 1), rate, min((t - last_end.get(d, t - 3600)) / 1800, 2.0), acc,
+                 _decayed(W, "dec", d) / 5, _decayed(W, "mov", d) / 3, lf(idle[dz]), lf(idle[m10].sum()),
+                 lf(pend[m5].sum()), lf(pend[m10].sum()), lf(pend[m15].sum()), lf(fc[dz]), lf(fc[m10].sum())]
+        near = np.argsort(tt[dz], kind="stable")[:NZ]
+        for j, z in enumerate(near):
+            zt[i, j] = [tt[dz, z] / 1200, lf(pend[z]), lf(rec[z] / (idle[z] + 1)), lf(idle[z]), lf(fc[z]),
+                        W.surge[z, W.d_mode[d]] - 1, tt[z, hz] / 3600, float(z == dz), lf(pend[z]) - lf(idle[z]), 1.0]
+    opt = np.concatenate([opt, ox], -1)
+    mov = np.concatenate([mov, mx], -1)
+    own = np.concatenate([own, wx, zt.reshape(n, -1)], -1)
     return opt, mov, own, om, mm, zones, payx
 
 
@@ -307,6 +449,16 @@ def round_(W, mi, lg_match):
     lg = logits(W.drivers, deciders, opt, mov, own, om, mm)
     force = W.override_driver.get(W.e) if hasattr(W, "override_driver") else None
     a = choose(lg, W.policy_seed, W.e, deciders, force)
+    if getattr(W, "acc_seen", None) is None or len(W.acc_seen) != W.nD:
+        W.acc_seen, W.acc_took = np.zeros(W.nD), np.zeros(W.nD)
+    for i, d in enumerate(deciders):  # the driver's own record: acceptance rate, recent declines and moves
+        if om[i].any():
+            W.acc_seen[d] += 1
+            W.acc_took[d] += float(1 <= a[i] <= K)
+            if not 1 <= a[i] <= K:
+                _bump(W, "dec", d)
+        if a[i] > K:
+            _bump(W, "mov", d)
     offers, moves, declined = [], [], []
     for i, d in enumerate(deciders):  # exclusive menus: a taken option is the driver's ride
         if 1 <= a[i] <= K:

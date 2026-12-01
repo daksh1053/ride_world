@@ -90,8 +90,9 @@ def worker_init(key, env_tag, platform, start_policy, arch, policy_device="cpu")
     from world.wm3 import rollout as RO
     from world.wm3 import state as S
     torch.set_num_threads(2)
+    _gpu_cap()
     scheme, supply, K, share, batch = market_config(key)
-    D2.configure(key, cities.get(key).market, scheme, K, share, batch)
+    D2.configure(key, cities.get(key).market, scheme, K, share, batch, feat=arch.get("v", 2))
     TR = _tr()
     tabs = TR.tables()
     env, _ = TR.load(env_tag, tabs)
@@ -100,10 +101,17 @@ def worker_init(key, env_tag, platform, start_policy, arch, policy_device="cpu")
     plat = AG.load_agent_state(AG.Agent(TR.make_model(tabs, **ck["arch"])).to(TR.DEV), ck["state"]).eval()
     g = S.CityGraph(cities.get(key))
     rules = RO.CityRules(g)
-    p0 = D2.DriverPolicy2(**arch)
+    p0 = D2.make_policy(**arch)
     p0.load_state_dict(torch.load(start_policy, map_location="cpu"))
     _W.update(key=key, env=env, plat=plat, rules=rules, router=LiveRouter(g.net, g.traffic), supply=supply, demand=market_demand(key),
-              pol=_on_device(D2.DriverPolicy2(**arch).eval(), policy_device), p0=p0.eval(), asap=D2.asap_policy(), version=-1)
+              pol=_on_device(D2.make_policy(**arch).eval(), policy_device), p0=p0.eval(), asap=D2.asap_policy(), version=-1)
+
+
+def _gpu_cap():
+    """DRV2_GPU_FRAC: the share of the GPU's memory this process may use (a shared server)."""
+    f = os.environ.get("DRV2_GPU_FRAC")
+    if f and torch.cuda.is_available():
+        torch.cuda.set_per_process_memory_fraction(float(f))
 
 
 def _on_device(p, device):
@@ -310,6 +318,8 @@ def main():
     ap.add_argument("--layers", type=int, default=4, help="self-attention layers")
     ap.add_argument("--heads", type=int, default=8)
     ap.add_argument("--policy-device", default="cpu", choices=["cpu", "cuda"], help="where workers run the policy in rollouts")
+    ap.add_argument("--learn-device", default="cpu", choices=["cpu", "cuda"], help="where the policy update runs")
+    ap.add_argument("--feat", type=int, default=2, choices=[2, 3], help="driver feature version (3: richer view, world/wm3/drivers2.py)")
     ap.add_argument("--resume", action="store_true", help="continue from data/wm3_models/<tag>.pt and its CSVs")
     args = ap.parse_args()
 
@@ -319,7 +329,11 @@ def main():
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     arch = {"h": args.hidden, "layers": args.layers, "heads": args.heads}
-    pol = D2.DriverPolicy2(**arch)
+    if args.feat != 2:
+        arch["v"] = args.feat
+    dev = torch.device(args.learn_device)
+    _gpu_cap()
+    pol = D2.make_policy(**arch).to(dev)
     print(f"driver policy: {sum(p.numel() for p in pol.parameters()):,} weights, {arch}", flush=True)
     ref = copy.deepcopy(pol).eval()
     opt = torch.optim.Adam(pol.parameters(), lr=args.lr)
@@ -351,7 +365,7 @@ def main():
           + json.dumps(json.loads((out / "market.json").read_text())), flush=True)
 
     def save_w():
-        torch.save(pol.state_dict(), wpath)
+        torch.save({k: v.detach().cpu() for k, v in pol.state_dict().items()}, wpath)
 
     def evaluate(it, version):
         tasks = [(k, {"path": str(wpath), "version": version, "start": s, "seed": 7, "H": 120}) for k in args.cities for s in vstarts[k]]
@@ -387,7 +401,7 @@ def main():
                 sd = float(np.concatenate(raw).std())
                 for g, a in zip(gs, raw):
                     g["adv"] = a / (sd + 0.02)
-        T = lambda x, dt=torch.float32: torch.tensor(np.stack(x), dtype=dt)  # noqa: E731
+        T = lambda x, dt=torch.float32: torch.tensor(np.stack(x), dtype=dt, device=dev)  # noqa: E731
         O, Mv, S_ = T([g["opt"] for g in groups]), T([g["mov"] for g in groups]), T([g["own"] for g in groups])
         OM, MM = T([g["om"] for g in groups], torch.bool), T([g["mm"] for g in groups], torch.bool)
         stats = {"surr": 0.0, "kl": 0.0, "kl_step": 0.0, "epochs": 0}
@@ -397,7 +411,7 @@ def main():
                 with torch.no_grad():
                     ks = []
                     for i, g in enumerate(groups):
-                        po_ = torch.from_numpy(g["p_old"]).float()
+                        po_ = torch.from_numpy(g["p_old"]).float().to(dev)
                         m_ = (po_ > 0) & torch.isfinite(lp[i])
                         ks.append(float((po_[m_] * (po_[m_].log() - lp[i][m_])).sum()))
                     stats["kl_step"] = float(np.mean(ks))
@@ -408,9 +422,9 @@ def main():
                 lr_ = torch.log_softmax(ref(O, Mv, S_, OM, MM), -1)
             surr, kl = 0.0, 0.0
             for i, g in enumerate(groups):
-                a = torch.from_numpy(g["acts"]).long()
-                po = torch.log(torch.from_numpy(g["p_old"]).float().clamp(min=1e-30))
-                A = torch.from_numpy(g["adv"] / len(g["acts"])).float()
+                a = torch.from_numpy(g["acts"]).long().to(dev)
+                po = torch.log(torch.from_numpy(g["p_old"]).float().clamp(min=1e-30)).to(dev)
+                A = torch.from_numpy(g["adv"] / len(g["acts"])).float().to(dev)
                 surr = surr + _clipped(lp[i].gather(-1, a), po.gather(-1, a), A, args.clip)
                 ok = torch.isfinite(lp[i]) & torch.isfinite(lr_[i])
                 a_, r_ = lp[i].masked_fill(~ok, 0.0), lr_[i].masked_fill(~ok, 0.0)
@@ -455,7 +469,8 @@ def main():
         torch.save({"state": pol.state_dict(), "opt": opt.state_dict(), "arch": arch, "platform": args.platform, "iter": it, "args": vars(args),
                     "market": json.loads((out / "market.json").read_text())}, TR.MODELS / f"{args.tag}.pt")
         if it % args.eval_every == 0 or it == args.iters:
-            shutil.copy(TR.MODELS / f"{args.tag}.pt", TR.MODELS / f"{args.tag}_it{it}.pt")   # keep each evaluated round
+            torch.save({"state": {k: v.detach().cpu() for k, v in pol.state_dict().items()}, "arch": arch, "iter": it,   # keep each evaluated
+                        "args": vars(args)}, TR.MODELS / f"{args.tag}_it{it}.pt")                                 # round (weights only)
             evals.append(evaluate(it, version))
             pd.concat(evals).to_csv(out / f"eval_{args.tag}.csv", index=False)
     for p in pool.values():

@@ -642,3 +642,16 @@ Plan, one stage at a time, each with a script, PNGs and an interactive page:
 
   Larger driver policies do not do clearly better. The 60M model matches the 0.6M model in SF (difference well inside the error) and is worse in Pune, and 30M is below both. The large models need small, carefully chosen learning rates (two 30M collapses at lr 3e-4) and cost 50–100× more compute per decision. So the limit is the market/reward and the imagined-rollout signal, not model size; the 0.6M policy stays the default.
 - 2026-11-26 figures and report for the size comparison: scripts/46_wm3_driver_size_report.py writes outputs/wm3/stage7b/46_gain.png (gain by round), 46_training.png (first-ride share and KL to the start policy), 46_collapse.png (the three 30M runs), 46_outcomes.png (round 30, every driver on the policy: pickups +15.2 / +13.6 / +17.9% in SF and +3.0 / +2.8 / −3.7% in Pune; wait +1.29 / +1.03 / +0.85 min in SF), 46_summary.csv, and stage7b_sizes.html (self-contained).
+
+### Stage 7b, part 3 — a 105M driver policy with a richer, more realistic view (2026-12-01)
+- Why: the 30M and 60M policies saw exactly the inputs of the 0.6M one (16 per option, 9 per move, 19 for the driver), so size alone had nothing new to learn from.
+- New feature version 3 (world/wm3/drivers2.py, `configure(..., feat=3)`). The v2 inputs come first and the new columns are appended, so v2 policies and the ASAP rule still read their own part.
+  - per option (+8): the world model's demand forecast and the idle drivers where the ride ends, surge there, pay per km, how long the rider has waited, time left in the shift after the ride, ending near home late in the shift, and net per minute against the menu's best.
+  - per move (+3): forecast and idle drivers in the target zone, and forecast compared with the current zone.
+  - driver (+16): time of day (sin/cos), weekend, when the next menu comes, earnings rate this shift, time since its last trip, its acceptance rate, recent declines and moves (decayed over 30 min), idle drivers here and within 10 min, waiting riders within 5/10/15 min, and the forecast here and within 10 min.
+  - local heat map: 12 zone tokens (the nearest zones), each with travel time, waiting riders, recent requests per idle driver, idle drivers, forecast, surge, time to home, own-zone flag and supply–demand gap.
+  - The forecast is the world model's own expected new requests per zone (rollout.py `last_rate`, ×20 = per 10 min), which plays the part of the platform's demand heat map.
+  - DriverPolicy3: driver, option, move and zone tokens with self-attention; h 1024, 8 layers, 16 heads, feed-forward 4h → 105.1M weights.
+- scripts/42: `--feat 3`, `--learn-device cuda` (update on the GPU), a `DRV2_GPU_FRAC` memory cap per process, `make_policy`, and weights-only snapshots per evaluated round.
+- Runs on the shared server 'audio', GPU 1 (A100 80 GB, shared with other jobs), in ~/daksh_ride_world with a small venv (system torch 2.11 plus numpy 2.5.3 / pandas 3.0.6 / numba 0.67 to read the start states). It copies only the ~630 MB it needs.
+- Launcher: outputs/wm3/stage7b/logs/run_v3.sh. drv3_100m uses lr 1e-4, target-kl 0.03, DRV2_CHUNK 8,4, workers 2 SF + 1 Pune, a 2.4 GB cap per process, and 30 rounds. Started 2026-12-01 19:24 IST, using ~4.9 GB of GPU 1 during the round-0 evaluation.

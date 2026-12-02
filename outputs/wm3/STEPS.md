@@ -701,3 +701,17 @@ Deck: slides 16–17 filled (frontier + table, season plot), slide 41 CCD column
 - Title and closing slides use a placeholder-free COVER layout (Google Slides showed empty "Click to add title" boxes).
 - New explanatory diagrams: CCD at a glance (inputs → 4 steps → outputs), CCD worked example (2 riders × 3 drivers: contests, priority, match, settle with numbers), Solution B at a glance (simulator → world model → imagination → test, with IN/OUT per stage), world-model input (one driver/request as tokens), the 30 s imagination loop, the driver agent (sees → policy → decision, GRPO signal).
 - Every matplotlib figure except the maps was replaced by native charts with the claim written above them, or stat callouts: CCD seasons (envy, wait, riders served, lowest-10% income; daily envy lines; 21/21 seed-days lower envy, 20/21 higher p10 income in both cities), WM1/WM2 action tests, RL rewards, probe gains, policy sizes, 8 h error and shocks, ranking flow, a native 10-criterion scorecard. The one-day preliminary CCD slide was removed (superseded).
+
+### CCD ablations, architecture figures, placeholders filled (2026-12-02 evening)
+
+Ablations (seeds 21–23 × 7 days, envy change vs nearest driver, SF / Pune): full CCD −80% / −73%; no value allocation −79% / −74%;
+no credits −81% / −75%; credits only (no free clock) +1% / +8%; preference filter −53% / −56%. Slack sweep (SF): δ 0/30/60/90/180 s →
+envy 1.15/0.59/0.24/0.15/0.07 (nearest 1.20), extra rider wait 2/3/14/25/67 s; δ ≥ 90 s starts skipping closer drivers (0.41, 2.3 per driver-h)
+and δ 180 s loses 1.2 points of riders served. **Conclusion: contests + the free clock carry the effect; credits and value allocation are
+neutral on these metrics.** Deck "What is new" and next steps updated accordingly.
+
+Figures: `slides/figures/make_figures.py` → `fig_ccd.png` (Figure 1, CCD in the platform loop), `fig_wm.png` (Figure 2, world model step +
+GRPO decision layer). Deck now 49 slides; no placeholders left (105M slide shows round 0 + status; joint table states what is not comparable).
+
+drv3_100m: the SF worker looped on OOM at chunk 1 for 15 h at 2.2 GB (Pune worker idle) → restarted 18:55 with 3.2 GB workers
+(`DRV2_GPU_FRAC=0.04`) and a log line every 30 chunk-1 OOM retries (`scripts/42_wm3_driver2_grpo.py`).

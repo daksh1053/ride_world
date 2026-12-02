@@ -185,6 +185,9 @@ def run_group(task):
                 del ws
                 torch.cuda.empty_cache()
                 if chunk == 1:
+                    _W["oom1"] = _W.get("oom1", 0) + 1
+                    if _W["oom1"] % 30 == 1:
+                        print(f"[{_W['key']}] out of GPU memory at chunk 1 ({_W['oom1']} times); waiting", flush=True)
                     time.sleep(20)       # the other worker is holding the memory; wait and try again
                 chunk = max(1, chunk // 2)
         u = np.array([D2.driver_utility(Wx, d, t0, km0, inc0) for Wx in ws])

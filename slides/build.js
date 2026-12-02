@@ -327,6 +327,12 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
   });
   foot(s, "No training and no data: the same inputs always give the same offers · world/hd/ccd.py");
 }
+{
+  const s = content("CCD · architecture", "Figure 1. Contest-Credit Dispatch inside the platform's 30-second loop",
+    "Figure 1 reads left to right. Every 30 s the city produces an observation: waiting riders with how long they have waited and their fare, idle drivers, and the pickup-time matrix. CCD runs five modules: contests, priority, weights, assignment, settlement. It keeps a small memory per driver, a free clock and a credit, which priority reads and settlement updates; trip ends and log-ons reset the free clock. The output is one offer per waiting rider. The airport queue and repositioning are unchanged. The evaluation wrapper measures every policy the same way.");
+  img(s, "fig_ccd.png", 0.6, 1.6, 12.1, 5.3, "Architecture of Contest-Credit Dispatch");
+  foot(s, "Figure 1 · slides/figures/make_figures.py · world/hd/ccd.py");
+}
 // contests diagram
 {
   const s = content("CCD · idea 1: contests", "For each rider, the drivers who are almost equally good form a contest",
@@ -516,8 +522,22 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
   stat(s, 0.6, 5.0, 2.9, "21 / 21", "seed-days with less queue-jumping, both cities", GREEN);
   stat(s, 3.6, 5.0, 2.9, "20 / 21", "seed-days with higher income for the lowest 10%, both cities", GREEN);
   stat(s, 6.6, 5.0, 2.9, "+5 to 15 s", "rider wait on almost every day: the price", ORANGE);
-  placeholder(s, 9.6, 4.95, 3.1, 1.85, "Ablations", "which part helps: no value allocation, no credits, slack 0/90/180 s (running)");
+  stat(s, 9.6, 5.0, 3.1, "0", "times a driver ≥ 60 s closer was passed over (CCD 60 s), by construction", GREEN);
   foot(s, "outputs/ccd/{sf_hd,pune_hd}/{baseline,ccd}_s21–23.csv · day 1–7 of the season");
+}
+{
+  const s = content("CCD · what does the work", "Ablations: contests + the free clock do the work; credits and value allocation add nothing measurable",
+    "Same protocol: 3 held-out seeds x 7-day seasons per city, paired with the nearest-driver rule. Removing value allocation or credits leaves every metric within noise (SF envy -79% and -81% vs -80% for full CCD). Using credits without the free clock removes the whole effect (SF +1%, Pune +8% envy). The preference filter (only offer rides a driver tends to accept) weakens it (-53% / -56%). The slack is the one knob: 0 s barely helps, 30 s halves envy for 3 s of wait, 60 s removes 80% for 14 s, 90 s and 180 s go further but start skipping closer drivers and losing riders (180 s: -1.2 points, +67 s wait in SF).");
+  claim(s, 0.6, 1.7, 6.0, "Reduction in queue-jumping vs nearest driver (%)");
+  bars(s, 0.6, 2.05, 6.0, 3.3, ["Full CCD", "No value alloc.", "No credits", "Credits only", "Pref. filter"],
+    [["San Francisco", [80, 79, 81, -1, 53]], ["Pune", [73, 74, 75, -8, 56]]], { fmt: "0", cat: 11 });
+  claim(s, 6.75, 1.7, 5.95, "The slack δ (SF): queue-jumping per driver-hour");
+  const K = ["Nearest", "δ 0 s", "δ 30 s", "δ 60 s", "δ 90 s", "δ 180 s"];
+  bars(s, 6.75, 2.05, 5.95, 1.95, K, [["envy", [1.20, 1.15, 0.59, 0.24, 0.15, 0.07]]], { fmt: "0.00", colors: [BLUE], cat: 11, lab: 11 });
+  claim(s, 6.75, 4.05, 5.95, "… and what riders pay: extra wait (seconds)");
+  bars(s, 6.75, 4.4, 5.95, 1.95, K, [["wait", [0, 2, 3, 14, 25, 67]]], { fmt: "0", colors: [ORANGE], cat: 11, lab: 11 });
+  card(s, 0.6, 5.5, 6.0, 1.15, null, "Choice: δ = 60 s. Simpler CCD (contests + free clock) gives the same result; credits stay as a safeguard to test in harder markets.", { dark: true, bodySize: 12.5 });
+  foot(s, "outputs/ccd/50_summary.csv · ccd_no_value, ccd_no_credit, ccd_credit_only, ccd_like, ccd_d0–d180 · seeds 21–23 × 7 days");
 }
 
 // ================================================================== SOLUTION B
@@ -544,6 +564,12 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
     if (i < 3) arrow(s, x + w + 0.02, 3.85, x + 3.08, 3.85, { color: ORANGE, width: 2.5 });
   });
   card(s, 0.6, 6.05, 12.1, 0.8, null, "Blue = learned. Driving along roads, routes, fares and surge stay coded rules (known exactly); people's decisions and demand are learned. A hybrid world model.", { bodySize: 13 });
+}
+{
+  const s = content("Solution B · architecture", "Figure 2. The entity world model (a) and the decision layer trained inside it (b)",
+    "(a) One imagined step: the state is tokenised (one token per driver, request, zone), a distance-biased transformer encodes it, event heads give each entity's probabilities, a sampler draws events with one random number per entity, coded rules move cars and set fares, and the new state is fed back. (b) The driver policy reads one driver's tokens and picks an action; GRPO branches every action from the same moment, rolls the world model 45 minutes with the same random numbers, and pushes the policy toward the actions with higher utility for that driver. The trained policy is then run in the simulator on unseen days.");
+  img(s, "fig_wm.png", 0.6, 1.6, 12.1, 5.3, "Architecture of the world model and the driver decision layer");
+  foot(s, "Figure 2 · slides/figures/make_figures.py · world/wm3/model.py, rollout.py, drivers2.py · scripts/42");
 }
 {
   const s = content("World model · the objective", "Learn the distribution of the city's future given what is known now and the platform's actions",
@@ -791,19 +817,25 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
   arrow(s, 8.22, 3.95, 8.65, 3.95, { color: ORANGE, width: 2.5 });
   card(s, 8.7, 2.3, 4.0, 3.3, "Action each decision", "wait\ntake one of 6 rides\ndrive to one of 3 busy zones\n\nAim: the driver's own utility over 45 imagined minutes (income target, cost, pull home).", { bodySize: 13 });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 6.1, w: 12.1, h: 0.7, rectRadius: 0.06, fill: { color: "FBF3EE" }, line: { color: ORANGE, width: 1.25, dashType: "dash" } });
-  txt(s, [{ text: "PLACEHOLDER   ", options: { bold: true, color: ORANGE, charSpacing: 1.5, fontSize: 11 } },
-    { text: "Status: training on a shared A100 (GPU 1, ~7 GB of the 8–10 GB budget); results fill in when rounds 10 / 20 / 30 are evaluated", options: { bold: true, color: NAVY } }],
+  txt(s, [{ text: "IN PROGRESS   ", options: { bold: true, color: ORANGE, charSpacing: 1.5, fontSize: 11 } },
+    { text: "Status (Dec 2): round 0 evaluated; GRPO rounds 1–30 running on a shared A100 (~9 GB budget) after two GPU-memory restarts", options: { bold: true, color: NAVY } }],
     { x: 0.8, y: 6.15, w: 11.7, h: 0.6, fontSize: 13, valign: "middle" });
   foot(s, "world/wm3/drivers2.py DriverPolicy3 · scripts/42 --feat 3 · outputs/wm3/stage7b/logs/run_v3.sh");
 }
 {
-  const s = content("Realistic drivers · results", "Does a realistic view teach drivers when waiting pays?",
-    "Placeholder slide for the 105M v3 results. Same protocol as the size comparison: 25% of drivers on the agent vs the same drivers taking the first ride, 12 held-out starts per city, then a simulator test on unseen days.");
-  placeholder(s, 0.6, 1.8, 6.0, 2.5, "Gain over taking the first ride by round", "0.6M / 30M / 60M (v2 inputs) vs 105M (v3 inputs), SF and Pune, mean ± s.e.");
-  placeholder(s, 6.7, 1.8, 6.0, 2.5, "Does it wait?", "First-ride share, waits, declines and moves; when does it choose to wait (forecast, competition, shift end)");
-  placeholder(s, 0.6, 4.45, 6.0, 2.2, "Simulator test on unseen days", "Agent drivers' net per hour, others' net per hour, pickups and rider wait");
-  placeholder(s, 6.7, 4.45, 6.0, 2.2, "What the extra inputs buy", "Ablation: v3 inputs on the 0.6M policy, to separate realism from size");
-  foot(s, "outputs/wm3/stage7b/train_drv3_100m.csv, eval_drv3_100m.csv (when available)");
+  const s = content("Realistic drivers · results so far", "The 105M policy is built and evaluated before training; its GRPO rounds are running",
+    "Round 0 is the 105M policy with random weights, evaluated with the same protocol as the size comparison: 25% of drivers on the agent vs the same drivers taking the first ride, 12 held-out starts per city. Before training it is slightly worse than taking the first ride (SF -0.08, Pune -0.01 net per hour) and already declines and moves more often than the first-ride rule. Training on the shared server stalled twice on GPU memory: first the 1.5 GB workers ran out in warm-up steps, then the SF worker looped on out-of-memory for 15 hours at 2.2 GB. It restarted on Dec 2 with 3.2 GB workers. Results by round will replace the 105M bar.");
+  claim(s, 0.6, 1.7, 6.6, "SF: gain over taking the first ride (net per hour)");
+  bars(s, 0.6, 2.05, 6.6, 3.0, ["0.6M (v2)", "30M (v2)", "60M (v2)", "105M (v3), before training"], [["gain", [0.887, 0.644, 0.902, -0.083]]], { fmt: "+0.00;-0.00", colors: [BLUE], cat: 11 });
+  card(s, 0.6, 5.25, 6.6, 1.4, "Before training (random weights)", "Net per hour vs first ride: SF −0.08, Pune −0.01. Per evaluation start it already declines 52 (SF) / 79 (Pune) offers and moves 9 / 22 times; first-ride drivers never do.", { bodySize: 12.5 });
+  card(s, 7.5, 1.75, 5.2, 2.6, "Status (Dec 2)", null);
+  [["done", "v3 inputs, 105M architecture, round-0 evaluation", GREEN], ["running", "GRPO rounds 1–30 (restarted with 3.2 GB workers)", ORANGE],
+    ["next", "rounds 10/20/30 evaluations, simulator test", MUTED]].forEach(([t, b, c], i) => {
+    chip(s, 7.7, 2.35 + i * 0.62, 1.0, 0.4, t, c, WHITE, 11);
+    txt(s, b, { x: 8.85, y: 2.37 + i * 0.62, w: 3.75, h: 0.5, fontSize: 12, color: INK2 });
+  });
+  card(s, 7.5, 4.5, 5.2, 2.15, "What it will tell us", "If the richer view (forecast, competition nearby, shift clock) teaches drivers when waiting pays, the 105M bar rises above the v2 policies; an ablation with v3 inputs on the 0.6M policy separates realism from size.", { bodySize: 12.5, dark: true });
+  foot(s, "outputs/wm3/stage7b/eval_drv3_100m.csv (round 0) · logs/42_drv3_100m.log · the run continues");
 }
 
 // ================================================================== EVALS
@@ -857,16 +889,16 @@ divider("05", "Evaluations", "Is the learned model really a world model? And how
 }
 {
   const s = content("Evaluation · both solutions, one yardstick", "The final comparison: deterministic rule vs learned agents vs today's rule",
-    "Planned joint evaluation. Same simulator, same seasons, same metrics. CCD numbers come from the running season experiment; the driver-agent numbers from the 105M run and its simulator test.");
+    "What exists so far for each solution, and where they are not yet comparable. Values are SF / Pune. The 0.6M agent column comes from the demand x3 menu market, single days; its envy, fairness and quit metrics were not measured.");
   table(s, [["Metric (season, held-out seeds)", "Nearest driver", "CCD (δ = 60 s)", "Driver agents (0.6M)", "Driver agents (105M v3)"],
-    ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "+12% pickups SF (demand ×3 market)", "pending"],
-    ["Rider wait", "baseline", "+0.23 / +0.09 min", "+0.3 to 0.45 min", "pending"],
-    ["Envy events per driver-hour", "1.20 / 0.32", "−80% / −73%", "to measure", "pending"],
-    ["Net per hour, lowest 10%", "baseline", "+7.8% / +12.9%", "to measure", "pending"],
-    ["Fairness of income (Jain, Gini)", "baseline", "Jain +.015 / +.013", "to measure", "pending"],
-    ["Drivers quitting over the season", "baseline", "+0.2 / −0.8 (n.s.)", "to measure", "pending"]],
+    ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "pickups +12% / +5% (all drivers on it)", "in training"],
+    ["Rider wait", "baseline", "+0.23 / +0.09 min", "+0.3 to 0.45 min", "in training"],
+    ["Envy events per driver-hour", "1.20 / 0.32", "−80% / −73%", "not measured", "—"],
+    ["Net per hour", "baseline", "lowest 10%: +7.8% / +12.9%", "agents +16% / +11%; others −0.11 (SF)", "round 0: −0.08 / −0.01"],
+    ["Fairness of income (Jain, Gini)", "baseline", "Jain +.015 / +.013", "not measured", "—"],
+    ["Drivers quitting over the season", "baseline", "+0.2 / −0.8 (n.s.)", "single days: no seasons", "—"]],
     { x: 0.6, y: 1.75, w: 12.1, colW: [3.1, 2.0, 2.3, 2.5, 2.2], fontSize: 12.5, rowH: 0.45 });
-  placeholder(s, 0.6, 5.3, 12.1, 1.45, "Driver-agent columns filled in after the 105M run and its season test finish", "CCD column: 7-day seasons, seeds 21–23, SF / Pune, paired differences vs nearest driver");
+  card(s, 0.6, 5.3, 12.1, 1.45, "Not yet one yardstick", "CCD was tested in 7-day seasons of the normal market (seeds 21–23); the driver agents on single unseen days of the demand × 3 menu market. Next: run the agents through the same season harness (envy, lowest-10% income, quits).", { bodySize: 13 });
   foot(s, "outputs/ccd/ccd_report.html · outputs/wm3/stage7b");
 }
 
@@ -877,8 +909,8 @@ section("Closing");
     "The simulator and the learning methods (transformers, GRPO) are existing tools. The claims are the CCD algorithm and its happiness measurement, and the entity-level hybrid world model with decisions trained in imagination and verified in the simulator, including the market redesign that made driver choice matter.");
   card(s, 0.6, 1.8, 6.0, 4.8, "A · Contest-Credit Dispatch (new algorithm)", null);
   bullets(s, ["Contests: interchangeable drivers defined from each rider's own pickup slack; a hard per-ride bound on rider cost, zero after 5 min",
-    "Zero-sum contest credits: deficit round robin applied to ride contests, so repeated near-losses are paid back",
-    "Value allocation: assortative matching of driver priority to ride value, fairness at almost no pickup cost",
+    "A free clock kept through rejections and repositioning as the priority: with contests, this gives the whole effect in ablations",
+    "Tested and reported honestly: zero-sum credits and value allocation are neutral on these metrics",
     "Driver-centred measurement: envy, skipped-closer and waiting events, identical for all policies, in seasons with churn"],
     { x: 0.85, y: 2.4, w: 5.55, h: 4.1, fontSize: 13.5 });
   card(s, 6.75, 1.8, 5.95, 4.8, "B · Learned world model and agents", null);
@@ -891,7 +923,7 @@ section("Closing");
 {
   const s = content("Next steps", "From here to the final evaluation",
     "Ordered by what the semester evaluation needs first: finish the CCD seasons and the 105M run, then compare both on one yardstick, then fix the world model's known gaps.");
-  table(s, [["#", "Step", "Why"], ["1", "Finish the CCD ablations (main seasons done)", "Which part of CCD buys the gain"],
+  table(s, [["#", "Step", "Why"], ["1", "Simplify CCD to contests + free clock; test credits where contests repeat more", "Ablations: credits and value allocation added nothing measurable"],
     ["2", "Finish the 105M v3 driver policy; simulator test", "Does realism teach drivers when to wait?"],
     ["3", "Joint evaluation: CCD vs driver agents vs nearest driver", "One yardstick for both solutions"],
     ["4", "CCD inside the world model: train drivers against CCD", "How drivers adapt when competition is settled fairly"],

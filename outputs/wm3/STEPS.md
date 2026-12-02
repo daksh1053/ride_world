@@ -715,3 +715,8 @@ GRPO decision layer). Deck now 49 slides; no placeholders left (105M slide shows
 
 drv3_100m: the SF worker looped on OOM at chunk 1 for 15 h at 2.2 GB (Pune worker idle) → restarted 18:55 with 3.2 GB workers
 (`DRV2_GPU_FRAC=0.04`) and a log line every 30 chunk-1 OOM retries (`scripts/42_wm3_driver2_grpo.py`).
+
+### drv3_100m progress (2026-12-02 22:09 IST)
+- Restart at 18:55 (3.2 GB workers) works: round 1 finished after 191.8 min (39 groups, kl 0.0003, SF best-in-group gain +1.25 u/h, p_first 0.88).
+- Chunk-1 OOM messages still appear on the shared GPU (others use ~60 GB) but the worker waits and recovers.
+- At ~3.2 h/round, round 10 is ~1.3 days away and round 30 ~4 days; slides 40-41 stay "in progress" until then.

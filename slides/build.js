@@ -44,6 +44,8 @@ pres.defineSlideMaster({
   ],
 });
 
+pres.defineSlideMaster({ title: "COVER", background: { color: NAVY }, objects: [] });
+
 // ------------------------------------------------------------------ helpers
 let SEC = "Opening";
 function section(title) { SEC = title; pres.addSection({ title }); }
@@ -120,10 +122,42 @@ function chip(s, x, y, w, h, t, fill, color = WHITE, size = 12, bold = true) {
   s.addText(t, { x, y, w, h, fontSize: size, bold, color, align: "center", valign: "middle", margin: 2, isTextBox: true });
 }
 
+function claim(s, x, y, w, text, color = NAVY) {
+  txt(s, text, { x, y, w, h: 0.4, fontSize: 14, bold: true, color });
+}
+function bars(s, x, y, w, h, labels, series, o = {}) {
+  const many = series.length > 1;
+  s.addChart(pres.charts.BAR, series.map(([name, values]) => ({ name, labels, values })), Object.assign({
+    x, y, w, h, barDir: o.dir || "col", showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: o.lab || 12,
+    dataLabelColor: NAVY, dataLabelFontFace: "+mn-lt", dataLabelFontBold: true, dataLabelFormatCode: o.fmt || "0.00",
+    catAxisLabelColor: INK2, catAxisLabelFontSize: o.cat || 12, catAxisLabelFontFace: "+mn-lt", catAxisLineShow: true,
+    catAxisLineColor: RULE, valAxisHidden: true, valAxisLineShow: false, valGridLine: { style: "none" }, catGridLine: { style: "none" },
+    showLegend: many, legendPos: "t", legendFontSize: 12, legendFontFace: "+mn-lt", legendColor: INK2,
+    chartColors: o.colors || (many ? [BLUE, ORANGE] : [BLUE]), barGapWidthPct: o.gap || 60, barGrouping: "clustered",
+  }, series.every(([, v]) => v.every((x) => x >= 0)) ? { valAxisMinVal: 0 } : {}, o.extra || {}));
+}
+function lines(s, x, y, w, h, labels, series, o = {}) {
+  s.addChart(pres.charts.LINE, series.map(([name, values]) => ({ name, labels, values })), Object.assign({
+    x, y, w, h, lineSize: 2.5, lineDataSymbol: "circle", lineDataSymbolSize: 7, showLegend: true, legendPos: "t",
+    legendFontSize: 12, legendFontFace: "+mn-lt", legendColor: INK2, catAxisLabelColor: INK2, catAxisLabelFontSize: 11,
+    catAxisLabelFontFace: "+mn-lt", valAxisLabelColor: MUTED, valAxisLabelFontSize: 10, valAxisLabelFontFace: "+mn-lt",
+    valAxisLabelFormatCode: o.fmt || "0.0", valGridLine: { color: "E5E3DE", size: 0.5 }, catGridLine: { style: "none" },
+    chartColors: o.colors || [MUTED, BLUE], valAxisMinVal: o.min ?? 0, showTitle: !!o.title, title: o.title,
+    titleFontSize: 12, titleColor: NAVY, titleFontFace: "+mn-lt",
+  }, o.extra || {}));
+}
+function box(s, x, y, w, h, head, body, o = {}) {   // flow box: dark or light, head + body
+  const dark = !!o.dark;
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.06, fill: { color: dark ? NAVY : (o.fill || CARD) },
+    line: { color: dark ? NAVY : (o.line || LINE), width: o.lw || 0.75 } });
+  txt(s, head, { x: x + 0.15, y: y + 0.12, w: w - 0.3, h: 0.4, fontSize: o.hs || 14, bold: true, color: dark ? WHITE : (o.hc || NAVY) });
+  if (body) txt(s, body, { x: x + 0.15, y: y + 0.52, w: w - 0.3, h: h - 0.6, fontSize: o.bs || 12, color: dark ? "D6DCE8" : INK2 });
+}
+
 // ================================================================== OPENING
 section("Opening");
 {
-  const s = pres.addSlide({ masterName: "SECTION", sectionTitle: SEC });
+  const s = pres.addSlide({ masterName: "COVER", sectionTitle: SEC });
   s.addImage({ path: path.join(IMG, "map.jpg"), x: 6.4, y: 0, w: 6.93, h: 7.5, sizing: { type: "cover", w: 6.93, h: 7.5 },
     transparency: 55, altText: "Road networks of the simulated cities" });
   txt(s, "B.TECH PROJECT · SEMESTER 1 EVALUATION", { x: 0.7, y: 0.7, w: 6, h: 0.35, fontSize: 12, bold: true, color: PEACH, charSpacing: 1.5 });
@@ -262,6 +296,37 @@ section("Solution A: CCD");
 divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that decides between competing drivers without making riders wait more than a fixed bound",
   "CCD is the part that is new and claimable. It is a matching rule only; repositioning is left as in the baseline so the comparison isolates who gets which ride.");
 
+{
+  const s = content("CCD · at a glance", "What goes in, what CCD does every 30 seconds, and what comes out",
+    "CCD replaces only the matching step of the platform. Its inputs are things the platform already keeps: the waiting riders, each idle driver's pickup time to each rider, a free clock per driver and a credit balance per driver. Every 30 seconds it runs four steps and outputs one offer per rider, plus updated credits. The airport queue and repositioning are left unchanged so the experiment isolates who gets which ride.");
+  card(s, 0.6, 1.8, 3.55, 4.85, "Inputs", null);
+  [["Waiting riders", "pickup point, minutes waited, fare", BLUE], ["Idle drivers", "pickup time (ETA) to each rider", BLUE],
+    ["Free clock", "minutes since each driver's last trip", ORANGE], ["Credit", "what earlier contests owe each driver", ORANGE]].forEach(([h, b, c], i) => {
+    const y = 2.45 + i * 1.02;
+    s.addShape(pres.shapes.OVAL, { x: 0.82, y: y + 0.05, w: 0.24, h: 0.24, fill: { color: c }, line: { color: c } });
+    txt(s, h, { x: 1.2, y, w: 2.8, h: 0.34, fontSize: 15, bold: true, color: NAVY });
+    txt(s, b, { x: 1.2, y: y + 0.34, w: 2.8, h: 0.55, fontSize: 12.5, color: INK2 });
+  });
+  txt(s, "blue: what every platform has · orange: kept by CCD", { x: 0.8, y: 6.2, w: 3.2, h: 0.3, fontSize: 10.5, color: MUTED });
+  arrow(s, 4.2, 4.22, 4.72, 4.22, { color: ORANGE, width: 2.5 });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 4.78, y: 1.8, w: 3.95, h: 4.85, rectRadius: 0.06, fill: { color: NAVY }, line: { color: NAVY } });
+  txt(s, "CCD, every 30 s", { x: 5.0, y: 1.95, w: 3.5, h: 0.4, fontSize: 17, bold: true, color: WHITE });
+  [["1  Contests", "for each rider: the drivers almost as close as the closest"], ["2  Priority", "free minutes + credit, ranked"],
+    ["3  Match", "serve every rider possible; inside contests give better rides to higher priority"], ["4  Settle", "contest losers earn a share of the fare; the winner pays it"]].forEach(([h, b], i) => {
+    const y = 2.5 + i * 1.02;
+    txt(s, h, { x: 5.0, y, w: 3.5, h: 0.34, fontSize: 15, bold: true, color: PEACH });
+    txt(s, b, { x: 5.0, y: y + 0.34, w: 3.55, h: 0.6, fontSize: 12.5, color: "D6DCE8" });
+  });
+  arrow(s, 8.78, 4.22, 9.3, 4.22, { color: ORANGE, width: 2.5 });
+  card(s, 9.35, 1.8, 3.35, 4.85, "Outputs", null);
+  [["Offers", "one driver per rider; as many riders served as the nearest-driver rule"], ["New credits", "drivers who lost near-ties are owed more next time"],
+    ["Unchanged", "airport queue and repositioning stay as today"]].forEach(([h, b], i) => {
+    const y = 2.45 + i * 1.3;
+    txt(s, h, { x: 9.55, y, w: 3.0, h: 0.34, fontSize: 15, bold: true, color: NAVY });
+    txt(s, b, { x: 9.55, y: y + 0.34, w: 3.0, h: 0.85, fontSize: 12.5, color: INK2 });
+  });
+  foot(s, "No training and no data: the same inputs always give the same offers · world/hd/ccd.py");
+}
 // contests diagram
 {
   const s = content("CCD · idea 1: contests", "For each rider, the drivers who are almost equally good form a contest",
@@ -365,6 +430,49 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
   foot(s, "world/hd/ccd.py · outputs/ccd/ALGORITHM.md");
 }
 
+{
+  const s = content("CCD · worked example", "Two riders, three drivers: who gets which ride, and why",
+    "Both riders have just requested, so the slack is the full 60 s. R1 is an airport ride (fare 30), R2 a short hop (fare 8); mean fare 15. Drivers A, B, C have been free 25, 2 and 10 minutes, with no credit yet. The nearest-driver rule gives R1 to B and R2 to A (6.0 min of pickup in total). CCD gives the airport ride to A, who has waited longest, and R2 to C; total pickup 6.6 min, each rider within the 60 s bound. B lost both near-ties and is now owed 19 in credit; credits sum to zero.");
+  const P = (i) => 0.6 + i * 3.08, W = 2.85, Y = 1.75, H = 4.15;
+  ["Contests", "Priority", "Match", "Settle"].forEach((h, i) => {
+    card(s, P(i), Y, W, H, null, null);
+    node(s, P(i) + 0.15, Y + 0.13, 0.42, String(i + 1), ORANGE, WHITE, 13);
+    txt(s, h, { x: P(i) + 0.65, y: Y + 0.15, w: 2.1, h: 0.4, fontSize: 16, bold: true, color: NAVY });
+    if (i < 3) arrow(s, P(i) + W + 0.02, Y + 2.0, P(i + 1) - 0.02, Y + 2.0, { color: ORANGE, width: 2 });
+  });
+  // 1 contests: ETA table
+  txt(s, "Pickup time, minutes. Shaded: within 1 min of the best = in the contest", { x: P(0) + 0.15, y: Y + 0.65, w: 2.55, h: 0.55, fontSize: 11.5, color: INK2 });
+  const eta = [["", "R1", "R2"], ["A", "3.1", "3.0"], ["B", "3.0", "3.1"], ["C", "6.0", "3.5"]];
+  const inC = [[0, 0, 0], [0, 1, 1], [0, 1, 1], [0, 0, 1]];
+  s.addTable(eta.map((r, i) => r.map((c, j) => ({ text: c, options: { bold: i === 0 || j === 0, color: NAVY, align: "center",
+    fill: { color: i === 0 || j === 0 ? SAND : (inC[i][j] ? "F6CDB4" : CARD) } } }))),
+    { x: P(0) + 0.3, y: Y + 1.3, w: 2.25, colW: [0.55, 0.85, 0.85], rowH: 0.4, fontSize: 13, fontFace: FONT, border: { type: "solid", pt: 0.5, color: RULE } });
+  txt(s, "R1 (airport, fare 30): contest A, B\nR2 (short hop, fare 8): contest A, B, C\nC is 3 min worse for R1: out", { x: P(0) + 0.15, y: Y + 3.0, w: 2.6, h: 1.0, fontSize: 11.5, color: INK2 });
+  // 2 priority bars
+  txt(s, "Minutes since last trip (+ credit, 0 so far)", { x: P(1) + 0.15, y: Y + 0.65, w: 2.55, h: 0.55, fontSize: 11.5, color: INK2 });
+  [["A", 25], ["C", 10], ["B", 2]].forEach(([d, m], i) => {
+    const y = Y + 1.35 + i * 0.6;
+    node(s, P(1) + 0.15, y, 0.4, d, NAVY, WHITE, 12);
+    s.addShape(pres.shapes.RECTANGLE, { x: P(1) + 0.65, y: y + 0.08, w: Math.max(0.05, (m / 25) * 1.55), h: 0.26, fill: { color: ORANGE }, line: { color: ORANGE } });
+    txt(s, `${m} min`, { x: P(1) + 0.7 + (m / 25) * 1.55, y: y + 0.06, w: 0.75, h: 0.3, fontSize: 12, bold: true, color: NAVY });
+  });
+  txt(s, "rank q: A 1.0 · C 0.67 · B 0.33\nride value v = fare / 15:\nR1 2.0 · R2 0.53", { x: P(1) + 0.15, y: Y + 3.2, w: 2.6, h: 0.9, fontSize: 11.5, color: INK2 });
+  // 3 match
+  txt(s, "Nearest driver", { x: P(2) + 0.15, y: Y + 0.7, w: 2.6, h: 0.3, fontSize: 13, bold: true, color: MUTED });
+  txt(s, "B → R1, A → R2\npickup 6.0 min", { x: P(2) + 0.15, y: Y + 1.0, w: 2.6, h: 0.6, fontSize: 12.5, color: INK2 });
+  txt(s, "CCD (largest q · v inside contests)", { x: P(2) + 0.15, y: Y + 1.75, w: 2.6, h: 0.5, fontSize: 13, bold: true, color: ORANGE });
+  txt(s, "A → R1   1.0 × 2.0 = 2.0\nC → R2   0.67 × 0.53 = 0.36\n(B → R1, A → R2 scores only 1.2)\npickup 6.6 min: R1 +6 s, R2 +30 s", { x: P(2) + 0.15, y: Y + 2.25, w: 2.65, h: 1.6, fontSize: 12, color: INK2 });
+  // 4 settle
+  txt(s, "Each contest's fare is shared by the drivers left without a ride and the winner; the winner pays it all", { x: P(3) + 0.15, y: Y + 0.65, w: 2.6, h: 0.8, fontSize: 11.5, color: INK2 });
+  txt(s, "R1 (30): B +15, A +15 − 30\nR2 (8): B +4, C +4 − 8", { x: P(3) + 0.15, y: Y + 1.5, w: 2.6, h: 0.6, fontSize: 12, color: NAVY, bold: true });
+  [["A", "−15", ORANGE], ["B", "+19", GREEN], ["C", "−4", ORANGE]].forEach(([d, v, c], i) => {
+    const x = P(3) + 0.2 + i * 0.85;
+    chip(s, x, Y + 2.35, 0.7, 0.4, d, NAVY, WHITE, 12);
+    txt(s, v, { x, y: Y + 2.8, w: 0.7, h: 0.35, fontSize: 15, bold: true, color: c, align: "center" });
+  });
+  txt(s, "sum = 0 · B moves up for the next near-tie", { x: P(3) + 0.15, y: Y + 3.3, w: 2.6, h: 0.6, fontSize: 11.5, color: INK2 });
+  card(s, 0.6, 6.05, 12.1, 0.8, null, "Riders: each pickup at most 30 s longer (bound 60 s). Drivers: the one who waited 25 min gets the airport fare; B, free only 2 min, gets nothing now but is owed 19.", { dark: true, bodySize: 13 });
+}
 // measuring happiness
 {
   const s = content("CCD · measuring driver happiness", "Driver happiness is measured from the driver's point of view, the same way for every policy",
@@ -383,53 +491,60 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
 
 // preliminary results
 {
-  const s = content("CCD · first results (one SF day, tuning seed)", "One knob trades a few seconds of rider wait for far less queue-jumping",
-    "Preliminary: one San Francisco day on the tuning seed. With 30 s of slack, envy halves for about 5 seconds of extra rider wait; with 60 s it falls by about 80% for about 15 seconds. Riders served stay at 90%. Longest-waiting-first removes envy but loses 9 points of riders served and doubles waits. The held-out seasons on the next slide replace these numbers.");
-  const cats = ["Nearest", "CCD 0 s", "CCD 30 s", "CCD 60 s", "CCD 90 s", "Queue"];
-  const chartBase = (title) => ({ x: 0, y: 0, w: 0, h: 0, showTitle: true, title, titleFontSize: 13, titleColor: NAVY, titleFontFace: "+mn-lt",
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: 11, dataLabelColor: INK2, dataLabelFontFace: "+mn-lt",
-    catAxisLabelColor: INK2, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt", valAxisHidden: true,
-    valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false, barGapWidthPct: 45 });
-  s.addChart(pres.charts.BAR, [{ name: "Envy events per driver-hour", labels: cats, values: [0.99, 0.94, 0.47, 0.21, 0.13, 0.0] }],
-    Object.assign(chartBase("Envy events per driver-hour (lower is better)"), { x: 0.6, y: 1.75, w: 6.0, h: 3.3, chartColors: [ORANGE], dataLabelFormatCode: "0.00" }));
-  s.addChart(pres.charts.BAR, [{ name: "Rider wait (min)", labels: cats, values: [2.90, 2.92, 2.98, 3.13, 3.36, 5.82] }],
-    Object.assign(chartBase("Rider wait to pickup, minutes (lower is better)"), { x: 6.7, y: 1.75, w: 6.0, h: 3.3, chartColors: [BLUE], dataLabelFormatCode: "0.00" }));
-  table(s, [["", "Nearest", "CCD 0 s", "CCD 30 s", "CCD 60 s", "CCD 90 s", "Queue"],
-    ["Riders served", ".903", ".902", ".903", ".904", ".902", ".815"],
-    ["Net/h, lowest 10%", "6.18", "6.59", "7.41", "6.82", "7.64", "7.01"],
-    ["Jain fairness of income", ".866", ".866", ".878", ".877", ".886", ".899"]],
-    { x: 0.6, y: 5.2, w: 12.1, colW: [2.5, 1.6, 1.6, 1.6, 1.6, 1.6, 1.6], fontSize: 12, rowH: 0.36 });
-  foot(s, "outputs/ccd/test/sf_*.csv · preliminary, one day; the season results follow");
+  const s = content("CCD · held-out evaluation", "Seven-day seasons: queue-jumping falls 73–80%, riders keep the same service",
+    "Held-out seeds 21-23, 7-day seasons with driver churn, means over 3 seeds; comparisons are paired by seed against the nearest-driver rule (same people, same demand). CCD 60 s: envy -80% SF, -73% Pune; rider wait +0.23 min SF (14 s), +0.09 min Pune (5 s); riders served unchanged (-0.2 / -0.1 points); lowest-10% net per hour +7.8% SF, +12.9% Pune. All of these differences are beyond 2 standard errors. Longest-waiting-first removes envy but loses 8 (SF) to 22 (Pune) points of riders served and lowers Pune's lowest incomes by a third. Quits: no measurable change with CCD (SF +0.2, Pune -0.8 of ~1300 / ~4000 drivers).");
+  const L = ["Nearest driver", "CCD 30 s", "CCD 60 s", "Queue"];
+  const cw = 5.95, ch = 2.2;
+  claim(s, 0.6, 1.7, cw, "Queue-jumping events per driver-hour: −80% SF, −73% Pune");
+  bars(s, 0.6, 2.05, cw, ch, L, [["San Francisco", [1.20, 0.59, 0.24, 0.00]], ["Pune", [0.32, 0.17, 0.09, 0.03]]]);
+  claim(s, 6.75, 1.7, cw, "Rider wait (min): +14 s SF, +5 s Pune; the queue adds 2.5–3.5 min");
+  bars(s, 6.75, 2.05, cw, ch, L, [["San Francisco", [3.00, 3.05, 3.22, 5.57]], ["Pune", [4.69, 4.71, 4.78, 8.26]]]);
+  claim(s, 0.6, 4.4, cw, "Riders served (%): unchanged with CCD; the queue loses 8–22 points");
+  bars(s, 0.6, 4.75, cw, ch, L, [["San Francisco", [89.8, 89.7, 89.6, 82.1]], ["Pune", [82.4, 82.4, 82.4, 60.5]]], { fmt: "0.0" });
+  claim(s, 6.75, 4.4, cw, "Net pay per hour, lowest-earning 10%: +7.8% SF, +12.9% Pune");
+  bars(s, 6.75, 4.75, cw, ch, L, [["San Francisco", [8.70, 9.11, 9.39, 8.67]], ["Pune", [20.9, 22.7, 23.6, 14.3]]], { fmt: "0.0" });
+  foot(s, "outputs/ccd/50_summary.csv · seeds 21–23 × 7 days, paired by seed · all CCD differences shown are beyond 2 s.e.");
 }
 {
-  const s = content("CCD · held-out evaluation", "Seven-day seasons: envy falls 73–80% for 5–14 s of rider wait",
-    "Held-out seeds 21-23, 7-day seasons with driver churn, paired by seed against the nearest-driver rule (same people, same demand). Differences are means over 3 seeds; all CCD differences in envy, wait, lowest-10% income, Jain and Gini are beyond 2 standard errors. CCD with 60 s slack: envy -80% SF, -73% Pune; rider wait +0.23 min SF, +0.09 min Pune; riders served unchanged (-0.2 / -0.1 points); lowest-10% net per hour +7.8% SF, +12.9% Pune. The closer-driver-skipped count is exactly zero by construction. Quits: SF +0.2 +- 0.1 drivers (of 1300, not significant), Pune -0.8 +- 0.5. Longest-waiting-first removes envy but loses 8 (SF) to 22 (Pune) points of riders served and lowers Pune's lowest incomes by a third; Pune quits nearly double.");
-  img(s, "50_frontier.png", 0.45, 1.65, 6.75, 5.2, "Frontier: rider wait vs envy and vs lowest-10% income, SF and Pune");
-  table(s, [["Change vs nearest", "SF 30 s", "SF 60 s", "SF queue", "Pune 30 s", "Pune 60 s", "Pune queue"],
-    ["Envy / driver-hour", "−51%", "−80%", "−100%", "−46%", "−73%", "−91%"],
-    ["Rider wait (min)", "+0.06", "+0.23", "+2.57", "+0.02", "+0.09", "+3.57"],
-    ["Riders served (pts)", "−0.1", "−0.2", "−7.7", "0.0", "−0.1", "−22.0"],
-    ["Net/h, lowest 10%", "+4.6%", "+7.8%", "−0.4%", "+8.7%", "+12.9%", "−32%"],
-    ["Jain (income)", "+.010", "+.015", "+.022", "+.009", "+.013", "−.075"],
-    ["Gini (net pay)", "−.006", "−.009", "−.011", "−.006", "−.009", "+.042"],
-    ["Closer driver skipped / h", "0", "0", "14.3", "0", "0", "11.0"],
-    ["Quits over 7 days", "+0.4", "+0.2", "+0.9", "−0.8", "−0.8", "+23.7"]],
-    { x: 7.3, y: 1.75, w: 5.45, colW: [1.55, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65], fontSize: 9.5, rowH: 0.34 });
-  card(s, 7.3, 5.15, 5.45, 1.55, "Reading", "CCD keeps riders served and moves along a steep frontier: most of the envy goes for seconds of wait, and the lowest earners gain. The queue reaches zero envy only by giving up riders.", { bodySize: 11.5, dark: true });
-  foot(s, "outputs/ccd/50_summary.csv, 50_frontier.png · seeds 21–23 × 7 days, paired by seed · nearest-driver base: envy 1.20 (SF) / 0.32 (Pune) per driver-hour");
-}
-{
-  const s = content("CCD · over the season", "The gains hold every day, and the driver pool does not shrink",
-    "Daily means over 3 held-out seeds. Envy under the nearest-driver rule rises during the week as the pool grows; CCD stays flat and low. The lowest-10% income line is above the baseline on every day in both cities. Riders served overlap with the baseline; the queue sits 7-22 points lower. Pune's pool ends larger under CCD 60 s than under the baseline.");
-  img(s, "50_season.png", 0.6, 1.7, 12.1, 3.65, "Envy, lowest-10% income, riders served and driver pool by day, SF and Pune");
-  placeholder(s, 0.6, 5.45, 12.1, 1.4, "Ablations: which part helps", "No value allocation, no credits, credits only, preference filter, slack 0/90/180 s (vs full CCD) — 42 seasons still running");
-  foot(s, "outputs/ccd/50_season.png");
+  const s = content("CCD · every day, every seed", "The gain is not an average of good and bad days: it holds on 21 of 21 days",
+    "Daily envy averaged over the 3 held-out seeds. Under the nearest-driver rule envy rises during the week as the driver pool grows; under CCD it stays flat and low. Counting seed-days (3 seeds × 7 days per city): CCD has less envy on 21 of 21 in both cities, and a higher lowest-10% income on 20 of 21 in both cities. The price is paid every day too: rider wait is higher on 21 of 21 (SF) and 20 of 21 (Pune) seed-days, by 5-15 s. Quits did not change measurably. Closer drivers are never skipped by more than 60 s, by construction.");
+  const D = ["1", "2", "3", "4", "5", "6", "7"];
+  claim(s, 0.6, 1.7, 6.0, "San Francisco: queue-jumping per driver-hour, by day");
+  lines(s, 0.6, 2.05, 6.0, 2.75, D, [["Nearest driver", [0.99, 0.98, 1.19, 1.11, 1.55, 1.65, 0.94]], ["CCD 60 s", [0.20, 0.20, 0.24, 0.24, 0.30, 0.32, 0.21]]], { fmt: "0.0" });
+  claim(s, 6.75, 1.7, 6.0, "Pune: queue-jumping per driver-hour, by day");
+  lines(s, 6.75, 2.05, 5.95, 2.75, D, [["Nearest driver", [0.26, 0.29, 0.33, 0.33, 0.37, 0.40, 0.25]], ["CCD 60 s", [0.07, 0.08, 0.08, 0.09, 0.10, 0.11, 0.07]]], { fmt: "0.0" });
+  stat(s, 0.6, 5.0, 2.9, "21 / 21", "seed-days with less queue-jumping, both cities", GREEN);
+  stat(s, 3.6, 5.0, 2.9, "20 / 21", "seed-days with higher income for the lowest 10%, both cities", GREEN);
+  stat(s, 6.6, 5.0, 2.9, "+5 to 15 s", "rider wait on almost every day: the price", ORANGE);
+  placeholder(s, 9.6, 4.95, 3.1, 1.85, "Ablations", "which part helps: no value allocation, no credits, slack 0/90/180 s (running)");
+  foot(s, "outputs/ccd/{sf_hd,pune_hd}/{baseline,ccd}_s21–23.csv · day 1–7 of the season");
 }
 
 // ================================================================== SOLUTION B
 section("Solution B: world model");
 divider("03", "Solution B: a learned world model", "Learn how the city responds to decisions, then train the platform's and the drivers' decisions inside it. Three model generations, each forced by what the last could not do",
   "This section follows the project in order, with the reason for each design choice.");
+{
+  const s = content("Solution B · at a glance", "Learn the city from logs, train decisions inside the learned city, test them in the real one",
+    "Four stages. The simulator plays reality and produces logs. The world model learns from those logs what each person does in the next 30 seconds, given the platform's action. Agents (the platform's matching or repositioning, or the drivers themselves) are trained by trying actions inside the world model, which is fast and can replay the same moment with different decisions. Finally, every trained agent is carried out in the simulator on unseen days, which is the real test.");
+  const st = [["1 · Simulator", "plays reality", "road maps; people with hidden habits", "logs of every offer, answer, trip and cancel", false],
+    ["2 · World model", "learned from the logs", "state of every driver, rider, road + the platform's action", "probability of each event in the next 30 s", true],
+    ["3 · Imagination", "train decisions inside it", "a start state; the agent tries actions for 45–90 min", "a trained policy (platform or drivers)", true],
+    ["4 · Test", "back in the simulator", "the trained policy on unseen days", "pickups, waits, earnings vs today's rule", false]];
+  st.forEach(([h, sub, inp, out, learned], i) => {
+    const x = 0.6 + i * 3.1, w = 2.8;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.8, w, h: 4.1, rectRadius: 0.06, fill: { color: CARD }, line: { color: learned ? BLUE : LINE, width: learned ? 1.75 : 0.75 } });
+    s.addShape(pres.shapes.RECTANGLE, { x: x + 0.02, y: 1.82, w: w - 0.04, h: 0.95, fill: { color: learned ? BLUE : NAVY }, line: { color: learned ? BLUE : NAVY } });
+    txt(s, h, { x: x + 0.18, y: 1.9, w: w - 0.3, h: 0.4, fontSize: 17, bold: true, color: WHITE });
+    txt(s, sub, { x: x + 0.18, y: 2.3, w: w - 0.3, h: 0.35, fontSize: 12.5, color: "D6DCE8" });
+    txt(s, "IN", { x: x + 0.18, y: 2.95, w: 1, h: 0.3, fontSize: 11, bold: true, color: ORANGE, charSpacing: 1.5 });
+    txt(s, inp, { x: x + 0.18, y: 3.25, w: w - 0.35, h: 1.0, fontSize: 13, color: NAVY });
+    txt(s, "OUT", { x: x + 0.18, y: 4.35, w: 1, h: 0.3, fontSize: 11, bold: true, color: ORANGE, charSpacing: 1.5 });
+    txt(s, out, { x: x + 0.18, y: 4.65, w: w - 0.35, h: 1.1, fontSize: 13, color: NAVY });
+    if (i < 3) arrow(s, x + w + 0.02, 3.85, x + 3.08, 3.85, { color: ORANGE, width: 2.5 });
+  });
+  card(s, 0.6, 6.05, 12.1, 0.8, null, "Blue = learned. Driving along roads, routes, fares and surge stay coded rules (known exactly); people's decisions and demand are learned. A hybrid world model.", { bodySize: 13 });
+}
 {
   const s = content("World model · the objective", "Learn the distribution of the city's future given what is known now and the platform's actions",
     "A world model in the ML sense, following formulation 01: the state is every entity, and the model predicts the events that happen next, conditioned on the platform's actions. It is judged on three abilities: predict, respond to actions as the real world would, and support decisions that work in the real city.");
@@ -462,32 +577,40 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
 // WM1
 {
   const s = content("World model 1 · zone counts", "Counting drivers and riders per zone: stable, but blind to actions",
-    "Every 5 minutes, per zone: new requests, pickups, cancellations, idle and busy drivers, waiting riders. Best variant: a GRU that conserves the fleet and is trained on its own rollouts. Removing the platform's actions from the input barely changed the loss (.341 vs .344): it had learned the city's rhythm, not what decisions do.");
-  img(s, "image-12-1.png", 0.6, 1.7, 7.3, 4.9, "Rollout error over one hour for world model 1 variants");
-  table(s, [["Held-out test", "GRU", "Persistence"], ["Next 5 min, NLL", ".338", ".678"], ["1 h rollout, NLL", ".456", "1.006"], ["Actions removed", ".344", "—"]],
-    { x: 8.2, y: 1.9, w: 4.5, colW: [2.1, 1.2, 1.2], fontSize: 13, rowH: 0.42 });
-  card(s, 8.2, 4.0, 4.5, 2.5, "Design choice → next step", "Actions barely matter to a count model. Next: a much finer grid and a transformer with rich features, hoping action effects show up at higher resolution.", { bodySize: 13 });
-  foot(s, "world/wm_models.py, scripts/06_wm_experiments.py · 15 cities, 405 simulated days");
+    "Every 5 minutes, per zone: new requests, pickups, cancellations, idle and busy drivers, waiting riders. Best variant: a GRU that conserves the fleet and is trained on its own rollouts. It halves the error of persistence. But removing the platform's actions from the input barely changed the loss (.341 vs .344): it had learned the city's rhythm, not what decisions do.");
+  claim(s, 0.6, 1.75, 6.0, "It predicts well: error vs 'nothing changes' (lower is better)");
+  bars(s, 0.6, 2.15, 6.0, 3.1, ["Next 5 min", "1 hour ahead"], [["GRU model", [0.338, 0.456]], ["Persistence", [0.678, 1.006]]], { fmt: "0.00", colors: [BLUE, RULE] });
+  claim(s, 6.85, 1.75, 5.85, "But it ignores decisions: error with and without actions");
+  bars(s, 6.85, 2.15, 5.85, 3.1, ["With actions", "Actions removed"], [["error", [0.341, 0.344]]], { fmt: "0.000", colors: [ORANGE] });
+  card(s, 0.6, 5.45, 12.1, 1.2, "Design choice → next step", "If removing the actions changes nothing, the model cannot answer 'what if we do X'. Next: a much finer grid and a transformer, hoping action effects show up at higher resolution.", { bodySize: 13 });
+  foot(s, "world/wm_models.py, scripts/06_wm_experiments.py · 15 cities, 405 simulated days · error = negative log-likelihood on held-out days");
 }
 // WM2 + wall
 {
   const s = content("World model 2 · the wall", "A 64 × 64 grid transformer: sharp for 20 minutes, but orders barely register",
-    "22 channels per grid cell, one spatio-temporal transformer for both cities. Next 5 min NLL .095 vs climatology .115 in SF. The test: the simulator replays the same morning with and without an order of 40 (SF) or 80 (Pune) drivers. The best model puts the effect in the right cells but about ten times too small. Reason: 30% of orders are declined and who follows is a hidden trait of each driver; a count per cell cannot know it.");
-  img(s, "image-14-1.png", 0.6, 1.7, 7.0, 5.0, "Effect of a repositioning order in the simulator vs grid models");
-  card(s, 7.9, 1.8, 4.8, 1.5, "It learned the city", "Next 5 min: .095 vs .115 (climatology) SF. Congestion readable from its state (R² .70–.77).", { bodySize: 13 });
-  card(s, 7.9, 3.45, 4.8, 1.5, "But not the actions", "Pune: +4 drivers at the target vs +40 in reality. Planning with it never beat simple rules.", { bodySize: 13 });
-  card(s, 7.9, 5.1, 4.8, 1.5, "Why → the pivot", "The effect depends on which individual responds. Model each person, not each square.", { dark: true, bodySize: 13 });
-  foot(s, "world/wm2/, scripts/11–14 · outputs/wm2/step4d_cf2/13_cf_eval.png");
+    "22 channels per grid cell, one spatio-temporal transformer for both cities. Next 5 min error .095 vs climatology .115 in SF. The test: the simulator replays the same morning with and without an order moving 80 drivers (Pune). In reality 40 more idle drivers arrive at the target; the best grid model predicts 4, in the right place but about ten times too small. Reason: 30% of orders are declined and who follows is a hidden trait of each driver; a count per cell cannot know it.");
+  claim(s, 0.6, 1.75, 6.4, "Order to move 80 drivers (Pune): extra idle drivers at the target");
+  bars(s, 0.6, 2.15, 6.4, 3.6, ["Simulator (truth)", "Grid world model"], [["drivers", [40, 4]]], { fmt: "0", colors: [NAVY], extra: { chartColors: [NAVY, ORANGE] } });
+  card(s, 7.3, 1.8, 5.4, 1.45, "It learned the city", "Next 5 min error .095 vs .115 for the historical average (SF).", { bodySize: 13 });
+  card(s, 7.3, 3.4, 5.4, 1.45, "But not the actions", "Right place, about 10× too small. Planning with it never beat simple rules.", { bodySize: 13 });
+  card(s, 7.3, 5.0, 5.4, 1.65, "Why → the pivot", "30% of orders are declined, and who follows is a habit of each driver. A count per square cannot know it: model each person.", { dark: true, bodySize: 13 });
+  foot(s, "world/wm2/, scripts/11–14 · outputs/wm2/step4d_cf2");
 }
 // WM3 state
 {
-  const s = content("World model 3 · the state", "The whole city rebuilt every 30 seconds: every driver, rider and road",
-    "Each driver: exact position on a road, status, current leg, today's trips and income, offers and orders received. Each open request, each zone, the travel time of every road. Rebuilt from the logs in 2 to 5 seconds per day. Hidden traits show up in history: a driver's past acceptance share correlates with the hidden trait (r .51 SF, .44 Pune).");
-  img(s, "image-17-1.png", 0.6, 1.7, 7.6, 5.0, "San Francisco at 08:00, every driver on its road");
-  stat(s, 8.6, 1.9, 4, "99.99%", "drivers in the same zone as the simulator's own count");
-  stat(s, 8.6, 3.35, 4, "69 / 113", "events to predict per 30 s step, SF / Pune");
-  card(s, 8.6, 4.8, 4.1, 1.8, "Design choice", "Use only what the platform had received by that moment (delayed telemetry), so the model never sees the future.", { bodySize: 13 });
-  foot(s, "world/wm3/state.py, scripts/16_wm3_world.py");
+  const s = content("World model 3 · the input", "The whole city rebuilt every 30 seconds: every driver, rider and road",
+    "Each driver: exact position on a road, status, current leg, today's trips and income, offers and orders received. Each open request, each zone, the travel time of every road. Rebuilt from the logs in 2 to 5 seconds per day. Hidden traits are never given to the model, but they show up in history: a driver's past acceptance share correlates with the hidden trait (r .51 SF, .44 Pune). The values on the slide are an illustrative example of one driver and one request.");
+  card(s, 0.6, 1.8, 4.0, 4.85, "One driver, as the model sees it", null);
+  bullets(s, ["Where: on Market St, 40% along the road", "Status: idle for 6 min", "Today: 7 trips, 112 earned, online 5 h",
+    "Habit so far: accepted 82% of offers", "Just received: an offer, pickup 3 min, fare 14"], { x: 0.8, y: 2.4, w: 3.65, h: 4.1, fontSize: 13.5 });
+  card(s, 4.8, 1.8, 3.7, 2.35, "One open request", null);
+  bullets(s, ["Pickup and drop-off junction", "Waited 1.5 min", "Quoted fare 14 (before surge)"], { x: 5.0, y: 2.4, w: 3.35, h: 1.7, fontSize: 13.5 });
+  card(s, 4.8, 4.3, 3.7, 2.35, "Each zone, the whole city", null);
+  bullets(s, ["Travel time of every road now", "Time of day, weekday, rain", "Surge level"], { x: 5.0, y: 4.9, w: 3.35, h: 1.7, fontSize: 13.5 });
+  stat(s, 8.9, 1.9, 3.8, "99.99%", "of drivers in the same zone as the simulator's own count");
+  stat(s, 8.9, 3.3, 3.8, "278 + 27", "drivers and requests in SF at 08:00, one token each");
+  card(s, 8.9, 4.75, 3.8, 1.9, "Design choice", "Only what the platform had received by that moment (delayed telemetry), so the model never sees the future.", { bodySize: 13 });
+  foot(s, "world/wm3/state.py, scripts/16_wm3_world.py · example values illustrative");
 }
 // WM3 model diagram
 {
@@ -527,36 +650,52 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
 }
 // imagination + actions
 {
-  const s = content("World model 3 · imagination and actions", "Left alone it imagines a realistic city; given an order it responds at the right size",
-    "Left: imagined vs real city totals over one hour from three real starts; error after 60 minutes is 3 to 7 times below persistence. Right: the action test that model 2 failed, on 13 SF and 12 Pune fresh seasons: model-predicted vs true effect of orders moving 30 to 200 drivers. Idle drivers at the target r .93 / .97, drivers who follow r .96 / .99.");
-  img(s, "image-21-1.png", 0.6, 1.7, 7.6, 2.45, "Imagined vs real city totals over one hour", "left");
-  card(s, 8.5, 1.75, 4.2, 2.35, "Left alone, 1 hour", "Error after 60 min 3–7× below persistence. Per-driver income r .74 SF / .86 Pune; income Gini within .02 of the truth.", { bodySize: 13 });
-  img(s, "image-22-1.png", 0.6, 4.3, 5.4, 2.6, "Model-predicted vs simulator effect of repositioning orders", "left");
-  card(s, 6.3, 4.4, 6.4, 2.35, "Given an order (fresh seasons)", "Idle drivers at the target r .93 SF / .97 Pune; drivers who follow r .96 / .99.\nGrid model: right place, ~10× too small. Entity model: right place, right size.", { bodySize: 13 });
-  foot(s, "scripts/20_wm3_rollout.py, 22_wm3_twins.py, 23_wm3_counterfactual.py");
+  const s = content("World model 3 · imagining the future", "Each 30 s step: predict, sample, apply the rules, let the platform act, repeat",
+    "How a rollout works: the model reads the state, gives every possible event a probability, events are sampled with one random number per entity (so two imagined futures differ only by the decision), coded rules move cars and set fares, the platform or driver policy acts, and the new state is the input of the next step. 120 steps is one hour. Evidence: left alone for an hour the error is 3 to 7 times below persistence; per-driver income r .74 SF / .86 Pune; given a repositioning order of 30 to 200 drivers on fresh seasons, the predicted number of idle drivers at the target matches the simulator with r .93 SF / .97 Pune, where the grid model was about 10 times too small.");
+  const steps = [["State at t", "every driver, request, road"], ["World model", "probability of each event"], ["Sample events", "accept, reject, cancel, new request, log off"],
+    ["Coded rules", "drive along roads, fares, surge"], ["Policy acts", "offers, orders, or drivers' choices"]];
+  steps.forEach(([h, b], i) => {
+    const x = 0.6 + i * 2.5;
+    box(s, x, 1.85, 2.1, 1.4, h, b, { dark: i === 1, bs: 12.5 });
+    if (i < 4) arrow(s, x + 2.12, 2.55, x + 2.48, 2.55, { color: ORANGE, width: 2.5 });
+  });
+  s.addShape(pres.shapes.LINE, { x: 11.65, y: 3.27, w: 0.001, h: 0.3, line: { color: ORANGE, width: 2 } });
+  s.addShape(pres.shapes.LINE, { x: 1.65, y: 3.57, w: 10.0, h: 0.001, line: { color: ORANGE, width: 2 } });
+  arrow(s, 1.65, 3.57, 1.65, 3.28, { color: ORANGE, width: 2 });
+  txt(s, "state at t + 30 s  ·  120 steps = one imagined hour", { x: 3.5, y: 3.62, w: 6.3, h: 0.3, fontSize: 12, bold: true, color: ORANGE, align: "center" });
+  const ev = [["Left alone for 1 hour", "3–7×", "lower error than 'nothing changes' after 60 min"], ["Who earns what", "r .74 / .86", "each driver's imagined vs real income, SF / Pune"],
+    ["Given an order", "r .93 / .97", "idle drivers arriving at the target, model vs simulator; the grid model was ~10× too small"]];
+  ev.forEach(([h, big, lab], i) => {
+    const x = 0.6 + i * 4.1;
+    card(s, x, 4.2, 3.9, 2.45, h, null);
+    txt(s, big, { x: x + 0.2, y: 4.75, w: 3.5, h: 0.65, fontSize: 32, bold: true, color: ORANGE });
+    txt(s, lab, { x: x + 0.2, y: 5.45, w: 3.5, h: 1.1, fontSize: 13, color: INK2 });
+  });
+  foot(s, "world/wm3/rollout.py · scripts/20_wm3_rollout.py, 22_wm3_twins.py, 23_wm3_counterfactual.py");
 }
 // decisions divider
 divider("04", "From predictor to decision maker", "Train decisions inside the world model, then carry them out in the simulator: repositioning, matching, and drivers as agents",
   "The world model becomes the place where decisions are trained by reinforcement learning (GRPO), and every trained decision is executed in the real simulator.");
 {
   const s = content("Decisions · repositioning with RL", "Pure RL learned one thing: never move. Imitation first, then RL, fixed it",
-    "A head on the model's tokens chooses, every 5 minutes, whether each idle driver stays or goes to a zone within 15 minutes. Reward: pickups plus drivers' fair-earnings welfare. The probe explained the collapse: one driver's move changes the imagined reward by about −0.03 over 20 minutes but with a noise of 3 to 7, because one changed match ripples through later matches. As with language models: imitate the platform's rule first, then fine-tune with GRPO kept close to it.");
-  img(s, "image-24-1.png", 0.6, 1.7, 7.4, 4.3, "Imagined reward by method version and noise by horizon");
-  stat(s, 8.4, 1.85, 2.0, "+0.5", "RL only (never moves), SF reward");
-  stat(s, 10.6, 1.85, 2.1, "+23.8", "imitation + RL, 113 vs 196 moves");
-  stat(s, 8.4, 3.35, 2.0, "+25.0", "platform's rule");
-  stat(s, 10.6, 3.35, 2.1, "+10.2", "pretrained vs scratch network");
-  card(s, 8.4, 4.85, 4.3, 1.75, "Design choice", "Delayed, noisy rewards need a demonstrated start. Pretraining on the world model helps the agent learn decisions (+10 reward).", { bodySize: 13 });
+    "A head on the model's tokens chooses, every 5 minutes, whether each idle driver stays or goes to a zone within 15 minutes. Reward: pickups plus drivers' fair-earnings welfare, measured in the simulator on unseen days. Why pure RL collapsed: one driver's move changes the reward by about 0.03 over 20 minutes, but the noise is 3 to 7, because one changed match ripples through later matches. As with language models: imitate the platform's rule first, then fine-tune with GRPO kept close to it.");
+  claim(s, 0.6, 1.75, 7.2, "Reward in the simulator, SF unseen days (higher is better)");
+  bars(s, 0.6, 2.15, 7.2, 3.3, ["RL only", "Imitation + RL", "Platform's rule"], [["reward", [0.5, 23.8, 25.0]]], { fmt: "0.0", colors: [BLUE] });
+  card(s, 8.1, 1.8, 4.6, 1.75, "Why RL alone failed", "One move's effect (≈ 0.03) drowns in noise (3–7): the agent learns that not moving is safest.", { bodySize: 13 });
+  card(s, 8.1, 3.7, 4.6, 1.75, "Pretraining helps", "Built on the world model's network: +10 reward over the same network from random weights.", { bodySize: 13 });
+  card(s, 0.6, 5.65, 12.1, 1.0, null, "Design choice: delayed, noisy rewards need a demonstrated start. Imitation + RL reaches the platform's rule with fewer moves (113 vs 196), but does not beat it.", { dark: true, bodySize: 13 });
   foot(s, "world/wm3/agent.py, scripts/26–30 · executed in the simulator on 20 SF and 12 Pune unseen days");
 }
 {
   const s = content("Decisions · matching and drivers as agents", "The model can match riders to drivers; drivers trained on their own earnings take the first ride",
     "Matching: the agent imitated the platform's minimum-pickup matching and tied with it in the simulator; RL on top added nothing; drivers rejected fewer of its offers. Drivers as agents: the platform shows each idle driver its 4 best rides; one small shared policy is trained on each driver's own net earnings. It learned never to decline and to take the nearest ride, because unpaid pickup time costs a driver most.");
-  img(s, "image-26-1.png", 0.6, 1.7, 6.0, 3.6, "Matching agents vs platform rule in the simulator");
-  img(s, "image-27-1.png", 6.75, 1.7, 6.0, 3.6, "Menus and earning-maximising drivers in the simulator");
-  card(s, 0.6, 5.5, 6.0, 1.1, null, "Matching: picks the rule's exact driver 86% (SF) / 90% (Pune); vs the rule −1.1 ± 3.9 (a tie); −10.7 rejected offers per 2 h.", { bodySize: 13 });
-  card(s, 6.75, 5.5, 5.95, 1.1, null, "Drivers: P(take first ride) = .98 / 1.00. Selfish drivers cost Pune −10 ± 5 pickups. Choice did not matter, which set up the next stage.", { bodySize: 13 });
-  foot(s, "scripts/31–34 · outputs/wm3/stage6, stage7");
+  card(s, 0.6, 1.8, 6.0, 4.85, "Matching agent (the platform's side)", null);
+  [["86% / 90%", "of riders get the same driver the rule would pick (SF / Pune)"], ["−1.1 ± 3.9", "pickups vs the rule in the simulator: a tie"], ["−10.7", "rejected offers per 2 h: drivers like its offers more"]].forEach(([b, l], i) =>
+    stat(s, 0.85, 2.4 + i * 1.4, 5.5, b, l, BLUE));
+  card(s, 6.75, 1.8, 5.95, 4.85, "Driver agents (each driver's side)", null);
+  [["98% / 100%", "of choices take the first ride on the menu (SF / Pune)"], ["−10 ± 5", "pickups in Pune when every driver chooses selfishly"], ["→ redesign", "choice did not matter; the market had to change first"]].forEach(([b, l], i) =>
+    stat(s, 7.0, 2.4 + i * 1.4, 5.5, b, l, ORANGE));
+  foot(s, "scripts/31–34 · outputs/wm3/stage6, stage7 · simulator, unseen days");
 }
 // 7b why ASAP won + design choices
 {
@@ -587,32 +726,44 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
 }
 {
   const s = content("Driver market · the probe", "Only a demand surge makes choosing better than taking the first ride",
-    "One driver's choice is branched (decline, or each option) while everyone else takes the first ride, 45 imagined minutes. Top row: rides per menu. Middle: how often the first ride is the best branch. Bottom: gain of a simple rule (most pay per engaged minute) and of a fitted value model over taking the first ride. With demand ×3 in SF, the first ride is the best only 40% of the time and the rule gains +0.32 ± 0.10 fares per choice. Pune's rides are short and similar, so choosing gains little.");
-  img(s, "44_market.png", 0.6, 1.7, 7.3, 5.1, "Rides per menu, first-ride-best share and gain over taking the first ride");
-  card(s, 8.2, 1.8, 4.5, 2.2, "Richer drivers (drivers2.py)", "Private types: daily income target, shift length, pull home late in the shift, cost per km. Actions: wait, take one of 6 options, or drive to one of 3 busy nearby zones.", { bodySize: 13 });
-  card(s, 8.2, 4.2, 4.5, 2.4, "Design choice", "Train only once the market offers a real choice: the gain a perfect chooser could get must exceed the noise of the training signal.", { bodySize: 13, dark: true });
-  foot(s, "scripts/40_wm3_market_probe.py, 41_wm3_market_tune.py · outputs/wm3/stage7b/44_market.png");
+    "Test: one driver's choice is branched (decline, or each option) while everyone else takes the first ride, 45 imagined minutes. With demand ×3 in SF, menus hold 2.9 rides instead of 1.1, the first ride is the best branch only 40% of the time, and choosing by pay per engaged minute gains +0.32 ± 0.10 fares per choice (a fitted value model +0.21 ± 0.10). Pune's rides are short and similar, so choosing gains little (+0.04 ± 0.02).");
+  stat(s, 0.6, 1.8, 3.4, "1.1 → 2.9", "rides on a driver's menu, SF, after demand × 3");
+  stat(s, 4.1, 1.8, 3.4, "40%", "of the time the first ride is the best choice (SF, demand × 3)");
+  claim(s, 0.6, 3.35, 7.0, "Gain per choice over taking the first ride (fares)");
+  bars(s, 0.6, 3.75, 7.0, 2.9, ["SF: most pay per minute", "SF: learned value", "Pune: learned value"], [["gain", [0.32, 0.21, 0.04]]], { fmt: "+0.00", colors: [BLUE] });
+  card(s, 7.9, 1.8, 4.8, 2.4, "Richer drivers", "Private goals: daily income target, shift length, pull home late in the shift, cost per km. Actions: wait, take one of 6 rides, or drive to one of 3 busy nearby zones.", { bodySize: 13 });
+  card(s, 7.9, 4.4, 4.8, 2.25, "Design choice", "Train only once the market offers a real choice: what a perfect chooser could gain must exceed the noise of the training signal.", { bodySize: 13, dark: true });
+  foot(s, "scripts/40_wm3_market_probe.py, 41_wm3_market_tune.py");
 }
 {
-  const s = content("Driver market · agents beat 'take the first ride'", "Trained only in imagination, driver agents beat the first-ride rule on unseen simulator days",
-    "A 591k-weight transformer over driver, option and move tokens, trained with GRPO in the world model on the demand ×3 market. In the simulator, on 6 unseen days per city, the 25% of drivers on the agent earn SF +16% and Pune +11% more per online hour than the same drivers taking the first ride, and with every driver on it pickups rise (SF +12%, Pune +5%) at 0.3 to 0.45 min more rider wait. The world model overstated the SF gain (+0.88 vs +0.50) and understated the cost to other drivers.");
-  img(s, "44_simulator.png", 0.6, 1.7, 7.3, 5.1, "Simulator test of the round-20 driver agent");
-  stat(s, 8.3, 1.85, 2.1, "+16%", "agent drivers' net per hour, SF (6/6 days)");
-  stat(s, 10.6, 1.85, 2.1, "+11%", "same, Pune (6/6 days)");
+  const s = content("Driver market · the driver agent", "Trained only in imagination, driver agents beat 'take the first ride' on unseen simulator days",
+    "What the agent is: one 591k-weight transformer shared by all drivers. Input: the driver's menu (up to 6 rides with pay, pickup and trip length), its own state, and 3 busy nearby zones. Output: take one ride, wait, or drive to a zone. Training (GRPO): from the same moment every action is imagined for 45 minutes in the world model, and the policy moves toward the actions that earned that driver more. Result in the simulator, 6 unseen days per city: the 25% of drivers on the agent earn SF +16% and Pune +11% more per online hour than the same drivers taking the first ride; with every driver on it pickups rise (SF +12%, Pune +5%) at 0.3 to 0.45 min more rider wait. The world model overstated the SF gain (+0.88 vs +0.50) and understated the cost to other drivers.");
+  box(s, 0.6, 1.8, 2.55, 3.4, "Driver sees", "• menu: up to 6 rides (pay, pickup, trip)\n• own state: time online, earnings, shift\n• 3 busy zones nearby", { bs: 12.5 });
+  arrow(s, 3.18, 3.5, 3.55, 3.5, { color: ORANGE, width: 2.5 });
+  box(s, 3.6, 2.3, 1.95, 2.4, "Policy", "591k-weight transformer, shared by all drivers", { dark: true, bs: 12.5 });
+  arrow(s, 5.58, 3.5, 5.95, 3.5, { color: ORANGE, width: 2.5 });
+  box(s, 6.0, 1.8, 1.95, 3.4, "Decision", "• take ride k\n• wait\n• drive to a busy zone", { bs: 12.5 });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 5.4, w: 7.35, h: 1.25, rectRadius: 0.06, fill: { color: ICE }, line: { color: ICE } });
+  txt(s, "Training: from the same moment, every action is imagined for 45 min in the world model; the policy moves toward the actions that earned this driver more (GRPO).",
+    { x: 0.8, y: 5.5, w: 7.0, h: 1.05, fontSize: 13, color: NAVY, valign: "middle" });
+  stat(s, 8.3, 1.85, 2.1, "+16%", "agent drivers' net per hour, SF (6 of 6 days)");
+  stat(s, 10.6, 1.85, 2.1, "+11%", "same, Pune (6 of 6 days)");
   stat(s, 8.3, 3.3, 2.1, "+12% / +5%", "pickups with every driver on it");
   stat(s, 10.6, 3.3, 2.1, "−0.11", "others' net per hour, SF: the agents compete");
-  card(s, 8.3, 4.8, 4.4, 1.8, "What this shows", "With a market where choice matters, drivers compete for rides, and gains for some cost others: the competition CCD settles by rule.", { bodySize: 13 });
-  foot(s, "scripts/42_wm3_driver2_grpo.py, 43_wm3_driver2_execute.py · outputs/wm3/stage7b/44_simulator.png");
+  card(s, 8.3, 4.8, 4.4, 1.85, "What this shows", "Once choice matters, drivers compete for rides and some gain at others' cost: the competition CCD settles by rule.", { bodySize: 13 });
+  foot(s, "scripts/42_wm3_driver2_grpo.py, 43_wm3_driver2_execute.py · round-20 agent, simulator");
 }
 {
   const s = content("Driver market · bigger policies", "50 to 100 times more weights did not help: 0.6M, 30M and 60M policies",
-    "Gain of the 25% of drivers on the agent over taking the first ride, by training round, 12 held-out starts. Large policies collapsed twice at lr 3e-4: GRPO tries every action, so near-impossible actions entered the PPO sum with unbounded ratio; fixed with a log-ratio clamp and dual clipping, then a per-round KL limit and lr 1e-4 to 2e-4. Final: SF +0.887 / +0.644 / +0.902, Pune +0.067 / +0.057 / +0.036.");
-  img(s, "46_gain.png", 0.6, 1.7, 8.2, 3.2, "Gain over taking the first ride by training round, three policy sizes");
-  table(s, [["Round 30", "SF", "Pune"], ["0.6M", "+0.887 ± .095", "+0.067 ± .008"], ["30M", "+0.644 ± .055", "+0.057 ± .008"], ["60M", "+0.902 ± .071", "+0.036 ± .010"]],
-    { x: 9.1, y: 1.85, w: 3.6, colW: [1.0, 1.3, 1.3], fontSize: 12.5, rowH: 0.42 });
-  card(s, 0.6, 5.1, 6.0, 1.5, "Training fixes that size forced", "Bounded surrogate (log-ratio ±20, dual clip c = 3); per-round KL limit 0.03; out-of-memory retries.", { bodySize: 13 });
-  card(s, 6.75, 5.1, 5.95, 1.5, "Why size did not help", "All three saw the same inputs (16 per ride, 9 per move, 19 about the driver). A bigger model had nothing new to learn from.", { bodySize: 13, dark: true });
-  foot(s, "scripts/45, 46 · outputs/wm3/stage7b/46_gain.png, stage7b_sizes.html");
+    "Gain of the 25% of drivers on the agent over taking the first ride after 30 training rounds, 12 held-out starts, mean ± standard error: SF +0.887 ± .095 / +0.644 ± .055 / +0.902 ± .071, Pune +0.067 / +0.057 / +0.036. Large policies collapsed twice at learning rate 3e-4: GRPO tries every action, so near-impossible actions entered the PPO sum with an unbounded ratio; fixed with a log-ratio clamp and dual clipping, then a per-round KL limit and learning rate 1e-4 to 2e-4.");
+  const L = ["0.6M", "30M", "60M"];
+  claim(s, 0.6, 1.75, 6.0, "SF: gain over taking the first ride (net per hour)");
+  bars(s, 0.6, 2.15, 6.0, 2.8, L, [["SF", [0.887, 0.644, 0.902]]], { fmt: "+0.00", colors: [BLUE] });
+  claim(s, 6.75, 1.75, 5.95, "Pune: gain over taking the first ride (net per hour)");
+  bars(s, 6.75, 2.15, 5.95, 2.8, L, [["Pune", [0.067, 0.057, 0.036]]], { fmt: "+0.000", colors: [ORANGE] });
+  card(s, 0.6, 5.15, 6.0, 1.5, "Training fixes that size forced", "Bounded update (log-ratio ±20, dual clip c = 3); a limit on how far each round may move the policy; out-of-memory retries.", { bodySize: 13 });
+  card(s, 6.75, 5.15, 5.95, 1.5, "Why size did not help", "All three saw the same inputs (16 numbers per ride, 9 per move, 19 about the driver). A bigger model had nothing new to learn from.", { bodySize: 13, dark: true });
+  foot(s, "scripts/45, 46 · outputs/wm3/stage7b · differences between sizes are within noise");
 }
 {
   const s = content("Driver market · why drivers still take the first rider", "Drivers wait rarely because waiting rarely pays, and the policy cannot see when it would",
@@ -661,30 +812,48 @@ divider("05", "Evaluations", "Is the learned model really a world model? And how
   "Ten world-model criteria from the literature, each tested against the simulator on unseen days, followed by the joint evaluation of both solutions.");
 {
   const s = content("Evaluation · eight hours alone and shocks", "On track for 8 hours but drifting; supply shocks right in size, price shocks a third",
-    "960 steps on its own predictions from 06:30 on fresh seasons: beats persistence on 9/10 (SF) and 10/10 (Pune) quantities, drifts +6 to 12% after about 3 hours, and its futures spread too little (truth inside the draws 51% SF / 33% Pune; ideal 78%). Shocks never seen in training: 60% of idle drivers logging off is predicted at the right size; prices ×1.5 in the right direction but about a third of the size, because training prices were mostly 1.0 to 1.3×.");
-  img(s, "image-29-1.png", 0.6, 1.7, 8.2, 2.6, "Eight imagined hours against the real day", "left");
-  card(s, 9.0, 1.75, 3.7, 2.5, "Eight hours alone", "Error after 8 h, SF pickups: model .096, persistence .497, historical average .115. Futures spread too little.", { bodySize: 13 });
-  img(s, "image-30-1.png", 0.6, 4.45, 7.0, 2.45, "Effect of shocks in the simulator vs the world model", "left");
-  card(s, 7.9, 4.5, 4.8, 2.3, "Shocks never seen", "Supply −60%: pickups −102 real vs −80 model (SF). Price ×1.5: −84 vs −28, because training prices were mostly 1.0–1.3×.", { bodySize: 13 });
+    "960 steps on its own predictions from 06:30 on fresh seasons: error of SF pickups after 8 hours .096 against .115 for the historical average and .497 for persistence; it drifts +6 to 12% after about 3 hours, and its futures spread too little. Shocks never seen in training (SF): 60% of idle drivers logging off, pickups -102 in the simulator vs -80 predicted; prices x1.5, -84 vs -28, because training prices were mostly 1.0 to 1.3x.");
+  claim(s, 0.6, 1.75, 6.0, "Error after 8 imagined hours, SF pickups (lower is better)");
+  bars(s, 0.6, 2.15, 6.0, 3.0, ["World model", "Historical average", "Persistence"], [["error", [0.096, 0.115, 0.497]]], { fmt: "0.000", colors: [BLUE] });
+  claim(s, 6.75, 1.75, 5.95, "Change in pickups after a shock never seen (SF)");
+  bars(s, 6.75, 2.15, 5.95, 3.0, ["60% of idle drivers log off", "Prices × 1.5"], [["Simulator (truth)", [-102, -84]], ["World model", [-80, -28]]], { fmt: "0", colors: [NAVY, BLUE] });
+  card(s, 0.6, 5.35, 6.0, 1.3, null, "Beats persistence on 9 of 10 quantities (SF) and 10 of 10 (Pune) after 8 h, but drifts 6–12% after ~3 h and its futures spread too little.", { bodySize: 13 });
+  card(s, 6.75, 5.35, 5.95, 1.3, null, "Supply shock: right size. Price shock: right direction, a third of the size; training prices were mostly 1.0–1.3×.", { bodySize: 13 });
   foot(s, "scripts/35_wm3_long_rollout.py, 36_wm3_shock.py · outputs/wm3/stage8");
 }
 {
   const s = content("Evaluation · decisions", "If imagination says policy A beats B, the real city agrees",
-    "26 of 27 clearly different policy pairs are ranked the same way in imagination and in the simulator (SF), r .90 between imagined and real policy means. Scorecard: met for state, next step, actions, decisions and knowledge transfer; partly for long rollouts, shocks, new cities and how much is learned; not met for uncertainty.");
-  img(s, "image-31-1.png", 0.6, 1.7, 8.4, 5.0, "Imagined vs real effect of every policy", "left");
-  stat(s, 9.3, 1.9, 3.4, "26 of 27", "clearly different policy pairs ranked as reality does (SF)");
-  stat(s, 9.3, 3.35, 3.4, "r .90", "imagined vs real policy means, 11 policies");
-  card(s, 9.3, 4.8, 3.4, 1.85, "Use", "Imagination overrates some policies (menus +33 vs +20 real): rank in imagination, then confirm in the city.", { bodySize: 13 });
-  foot(s, "scripts/37_wm3_scorecard.py · outputs/wm3/stage8/37_ranking.png");
+    "Test: 11 policies (the platform's rule and trained agents) are each scored in imagination and in the simulator on the same unseen SF days. Of the 27 pairs whose real difference is clear, 26 are ordered the same way in imagination; the correlation between imagined and real policy means is .90. Imagination overrates some policies (menus +33 imagined vs +20 real), so use it to rank, then confirm in the real city.");
+  box(s, 0.6, 2.2, 2.6, 1.6, "11 policies", "platform's rule and trained agents", { bs: 12.5 });
+  arrow(s, 3.22, 2.6, 3.75, 2.15, { color: ORANGE, width: 2 });
+  arrow(s, 3.22, 3.4, 3.75, 3.85, { color: ORANGE, width: 2 });
+  box(s, 3.8, 1.95, 2.6, 0.7, "Score in imagination", null, { dark: true });
+  box(s, 3.8, 3.35, 2.6, 0.7, "Score in the simulator", null);
+  arrow(s, 6.42, 2.35, 6.95, 2.8, { color: ORANGE, width: 2 });
+  arrow(s, 6.42, 3.7, 6.95, 3.25, { color: ORANGE, width: 2 });
+  box(s, 7.0, 2.2, 2.0, 1.6, "Same order?", "every pair of policies", { bs: 12.5 });
+  stat(s, 9.5, 1.85, 3.2, "26 of 27", "clearly different policy pairs ranked as the real city ranks them (SF)", GREEN);
+  stat(s, 9.5, 3.3, 3.2, "r .90", "imagined vs real policy means");
+  card(s, 0.6, 4.75, 12.1, 1.85, "How to use it", "Imagination is right about which decision is better, but not always by how much (menus: +33 imagined vs +20 real). Rank candidate policies in imagination, then confirm the winner in the real city.", { bodySize: 14 });
+  foot(s, "scripts/37_wm3_scorecard.py · 20 unseen SF days per policy");
 }
 {
   const s = content("Evaluation · the scorecard", "Ten world-model criteria: five met, four partly, one not met",
-    "Knowledge transfer means the agent built on the pretrained world model learned decisions far better than the same network from random weights (+10 to +11 reward in SF), and the network still predicted the world well after RL.");
-  img(s, "image-32-1.png", 0.6, 1.7, 8.6, 5.1, "Scorecard of ten world-model criteria", "left");
-  card(s, 9.5, 1.75, 3.2, 1.45, "Met", "State, next step, actions, decisions, knowledge transfer", { headColor: GREEN, bodySize: 13 });
-  card(s, 9.5, 3.35, 3.2, 1.45, "Partly", "8 h rollouts, what-if shocks, new cities, how much is learned", { headColor: ORANGE, bodySize: 13 });
-  card(s, 9.5, 4.95, 3.2, 1.7, "Verdict: close", "A hybrid world model: learned people and demand inside coded rules. Not met: uncertainty.", { dark: true, bodySize: 13 });
-  foot(s, "outputs/wm3/stage8/37_scorecard.png, 37_scorecard.json");
+    "Each criterion is tested against the simulator on unseen days. Knowledge transfer means the agent built on the pretrained world model learned decisions far better than the same network from random weights. Uncertainty is the one criterion not met: the imagined futures spread too little.");
+  const rows = [["State", "met", "every driver, rider, road; 99.99% match"], ["Next 30 s", "met", "beats historical rates on 11/12 (SF), 12/12 (Pune) events"],
+    ["Actions", "met", "order effects r .93 / .97"], ["Decisions", "met", "26 of 27 policy pairs ranked right"], ["Knowledge transfer", "met", "pretrained agent +10 reward vs scratch"],
+    ["8-hour rollouts", "partly", "beats persistence, drifts after ~3 h"], ["What-if shocks", "partly", "supply right size; price a third"],
+    ["Generalise", "partly", "unseen days and seasons: yes; new city: not tested"], ["How much is learned", "partly", "people and demand learned; driving coded"],
+    ["Uncertainty", "not met", "truth inside the imagined range 51% / 33% (ideal 78%)"]];
+  const col = { met: GREEN, partly: ORANGE, "not met": "B91C1C" };
+  rows.forEach(([c, v, e], i) => {
+    const x = 0.6 + (i >= 5 ? 6.15 : 0), y = 1.8 + (i % 5) * 0.98;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: 5.95, h: 0.85, rectRadius: 0.05, fill: { color: CARD }, line: { color: LINE, width: 0.75 } });
+    chip(s, x + 0.12, y + 0.2, 1.05, 0.45, v, col[v], WHITE, 12);
+    txt(s, c, { x: x + 1.35, y: y + 0.08, w: 4.5, h: 0.35, fontSize: 14, bold: true, color: NAVY });
+    txt(s, e, { x: x + 1.35, y: y + 0.43, w: 4.5, h: 0.35, fontSize: 12, color: INK2 });
+  });
+  foot(s, "outputs/wm3/stage8/37_scorecard.json · verdict: a hybrid world model, close; not met: uncertainty");
 }
 {
   const s = content("Evaluation · both solutions, one yardstick", "The final comparison: deterministic rule vs learned agents vs today's rule",
@@ -732,7 +901,7 @@ section("Closing");
   foot(s, "outputs/ccd/ALGORITHM.md · outputs/wm3/STEPS.md");
 }
 {
-  const s = pres.addSlide({ masterName: "SECTION", sectionTitle: SEC });
+  const s = pres.addSlide({ masterName: "COVER", sectionTitle: SEC });
   s.addImage({ path: path.join(IMG, "map.jpg"), x: 6.4, y: 0, w: 6.93, h: 7.5, sizing: { type: "cover", w: 6.93, h: 7.5 }, transparency: 55, altText: "Road networks" });
   txt(s, "Thank you", { x: 0.7, y: 2.3, w: 5.6, h: 1.0, fontSize: 40, bold: true, color: WHITE });
   txt(s, "A deterministic rule that settles driver competition with a bounded rider cost, and a learned world model in which platform and drivers learn to decide, both tested in a simulated city on real roads.",

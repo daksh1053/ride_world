@@ -695,3 +695,9 @@ Deck: slides 16–17 filled (frontier + table, season plot), slide 41 CCD column
 7 attempts (12-01 19:24 → 12-02 02:59) never finished round 1: workers capped at 1.5 GB OOMed in warm-up world steps
 (SF at demand ×3) and the group retry gave up after 20 tries. Restarted 03:10 with workers 1+1 at 2.2 GB
 (`DRV2_GPU_FRAC=0.028`), learner 5 GB; ~6.7 GB used, no OOM in the first 15 min.
+
+### Deck revision for Google Slides and readability (2026-12-02)
+
+- Title and closing slides use a placeholder-free COVER layout (Google Slides showed empty "Click to add title" boxes).
+- New explanatory diagrams: CCD at a glance (inputs → 4 steps → outputs), CCD worked example (2 riders × 3 drivers: contests, priority, match, settle with numbers), Solution B at a glance (simulator → world model → imagination → test, with IN/OUT per stage), world-model input (one driver/request as tokens), the 30 s imagination loop, the driver agent (sees → policy → decision, GRPO signal).
+- Every matplotlib figure except the maps was replaced by native charts with the claim written above them, or stat callouts: CCD seasons (envy, wait, riders served, lowest-10% income; daily envy lines; 21/21 seed-days lower envy, 20/21 higher p10 income in both cities), WM1/WM2 action tests, RL rewards, probe gains, policy sizes, 8 h error and shocks, ranking flow, a native 10-criterion scorecard. The one-day preliminary CCD slide was removed (superseded).

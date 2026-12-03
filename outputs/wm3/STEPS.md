@@ -720,3 +720,51 @@ drv3_100m: the SF worker looped on OOM at chunk 1 for 15 h at 2.2 GB (Pune worke
 - Restart at 18:55 (3.2 GB workers) works: round 1 finished after 191.8 min (39 groups, kl 0.0003, SF best-in-group gain +1.25 u/h, p_first 0.88).
 - Chunk-1 OOM messages still appear on the shared GPU (others use ~60 GB) but the worker waits and recovers.
 - At ~3.2 h/round, round 10 is ~1.3 days away and round 30 ~4 days; slides 40-41 stay "in progress" until then.
+
+## New York (Manhattan) and Chicago: both approaches tested (2026-12-03)
+
+Supervisor request: "can you test these two algo in Newyork and Chickago dataset".
+
+### Cities (new: `nyc_hd`, `chi_hd`)
+- Road graphs from OSM: Manhattan, h3 res 8, 87 zones, 4,546 nodes. Chicago, h3 res 7, 134 zones, 29,559 nodes. Population from GHSL: 1.65 M / 2.75 M.
+  TTI congestion calibrated to within 0.05.
+- Demand replays real OD per (weekday, hour), with 2% gravity-Furness smoothing (`world/hd/demand.py` ODDemand).
+  - `scripts/51_od_prepare.py` builds this from NYC TLC HVFHV March 2025 (Uber/Lyft, 5.15 M Manhattan-internal trips) and Chicago TNP 2025 (Socrata 6dvr-xwnh, 7.26 M trips, 3–30 March).
+  - Off-map trips (NYC 32%, Chicago 10.5%) go to external gateways.
+- Fleets sized on day 1: NYC 2700 drivers (completion 0.82, wait 4.1 min); Chicago 2200 drivers (~0.82, 4.4 min).
+- Tariffs: NYC base 3.0, 1.20/km, 0.55/min, min fare 10, booking 4. Chicago 1.85, 0.75/km, 0.33/min, 7.5, booking 3.5.
+
+### Solution A: CCD (deterministic)
+Setup: `outputs/ccd/run_queue.sh` with `queue_nyc_chi.txt`. Seeds 21–23 × 7 days (2025-03-03…09). Report: `scripts/50_ccd_report.py` → `outputs/ccd/ccd_report.html`.
+
+| city | policy | completion | wait min | envy / driver-h | net p10 $/h | Jain hourly | quits |
+|---|---|---|---|---|---|---|---|
+| NYC | nearest (baseline) | 0.833 | 3.77 | 0.794 | 12.38 | 0.893 | 4.6 |
+| NYC | CCD δ30 | 0.828 | 3.86 | 0.355 (−55%) | 12.82 | 0.902 | 4.0 |
+| NYC | **CCD δ60** | 0.828 | 3.93 | **0.164 (−79%)** | 12.95 | 0.903 | 3.8 |
+| NYC | FIFO | 0.758 | 6.16 | 0.005 | 12.11 | 0.912 | 5.3 |
+| Chicago | nearest (baseline) | 0.836 | 4.16 | 0.640 | 5.99 | 0.842 | 6.9 |
+| Chicago | CCD δ30 | 0.833 | 4.20 | 0.215 (−66%) | 6.82 | 0.859 | 6.2 |
+| Chicago | **CCD δ60** | 0.834 | 4.25 | **0.081 (−87%)** | 6.87 | 0.861 | 6.9 |
+| Chicago | FIFO | 0.770 | 6.34 | 0.013 | 6.77 | 0.881 | 8.0 |
+
+Conclusion: the result carries over to both new cities, with the same pattern as SF (−80%) and Pune (−73%).
+- CCD δ60 removes most envy (NYC −79%, Chicago −87%) for ≤ 0.5 points of riders served and +6–10 s of wait.
+- It raises the lowest-10% driver income: NYC +5%, Chicago +15%.
+- FIFO removes envy but costs 7 points of riders served and +2.2 min of wait.
+
+### Solution B: world model + driver agent (in progress)
+1. Dataset seasons: `scripts/10_hd_dataset.py`, 2 seeds × 36 days per city → `data/<city>/hd_runs/wm2_seed{1,3}`.
+   `scripts/17_wm3_dataset.py --cities nyc_hd chi_hd` → 72 days per city (split 75/10/15 by date).
+2. Pay scheme: `scripts/52_pay_scale.py --write`. scale = SF market scale × city/SF normal-day ratio → NYC 1.300, Chicago 1.405 (SF 1.101). Written into `outputs/wm3/stage7b/market.json`.
+3. World-model fine-tune on 4 cities:
+   `WM3_CITIES=sf_hd,pune_hd,nyc_hd,chi_hd scripts/18_wm3_train.py --init wm3_exo --exo --steps 10000 --lr 2e-4 --tag wm3_exo4`.
+   157/167 tensors copied; the new per-city node tables start fresh.
+   Result (73 min, 4 GB GPU): val total 16.12 at step 1000 → 14.59 at step 9000 (best).
+   Per-city losses for NYC and Chicago are in the SF/Pune range; for example, origin-node NLL is SF 3.61, Pune 5.17, NYC 3.68, Chicago 4.69.
+   Model: `data/wm3_models/wm3_exo4.pt`.
+4. RL start states: `scripts/25_wm3_rl_starts.py --cities nyc_hd chi_hd --val-days 7` gives NYC 135 and Chicago 141 starts.
+   This needed `data/<city>/wm2/split.json`, written from the 75/10/15 split of step 1.
+5. Driver policy, 0.6M (same architecture as drv2_d3):
+   `WM3_CITIES=sf_hd,pune_hd,nyc_hd,chi_hd DRV2_CHUNK=4,4 scripts/42_wm3_driver2_grpo.py --tag drv2_nc --cities nyc_hd chi_hd --env wm3_exo4 --hidden 128 --layers 4 --heads 8 --iters 20 --eval-every 10 --workers 2 1`
+   Log: `outputs/wm3/stage7b/logs/42_drv2_nc.log`. The platform agent is the 2-city `mbc_pre`.

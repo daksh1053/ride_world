@@ -393,7 +393,8 @@ def pick_load_sets(nodes: pd.DataFrame, edges: pd.DataFrame, n_sets: int, seed=0
         pos = []
         for z, idx in groups:
             p = w[idx] / w[idx].sum() if w[idx].sum() > 0 else None
-            pos.extend(rng.choice(idx, size=K_LOAD, replace=len(idx) < K_LOAD, p=p))
+            n_ok = len(idx) if p is None else int((p > 0).sum())
+            pos.extend(rng.choice(idx, size=K_LOAD, replace=n_ok < K_LOAD, p=p))
         sets.append(np.array(pos, np.int64))
     zone = np.repeat([z for z, _ in groups], K_LOAD).astype(np.int64)
     return sets, zone

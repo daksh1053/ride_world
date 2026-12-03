@@ -216,7 +216,7 @@ def run_seed(key, seed, args, scheme, supply, policies):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--city", choices=["sf_hd", "pune_hd"], required=True)
+    ap.add_argument("--city", choices=["sf_hd", "pune_hd", "nyc_hd", "chi_hd"], required=True)
     ap.add_argument("--seed0", type=int, default=700)
     ap.add_argument("--n-seeds", type=int, default=8)
     ap.add_argument("--drivers", default="drv2", help="trained driver policy (data/wm3_models/<name>.pt)")

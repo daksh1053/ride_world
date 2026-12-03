@@ -28,7 +28,9 @@ from . import people as PP
 from .sim import HDDispatch, HDWorld
 
 HD = {"sf_hd": {"requests": 12000, "drivers": 1300, "customers": 80000},
-      "pune_hd": {"requests": 20000, "drivers": 4000, "customers": 140000}}
+      "pune_hd": {"requests": 20000, "drivers": 4000, "customers": 140000},
+      "nyc_hd": {"requests": 15000, "drivers": 2700, "customers": 100000},
+      "chi_hd": {"requests": 12000, "drivers": 2200, "customers": 90000}}
 
 
 class Season:
@@ -41,7 +43,7 @@ class Season:
                                                  n_customers=cfg["customers"]))
         self.seed, self.log, self.policy_factory = seed, log, policy_factory
         self.geo = DM.Geography(self.city)
-        self.sf = DM.SFDemand(self.geo) if key == "sf_hd" else None
+        self.sf = DM.demand_model(self.geo)
         self.data = _CityData(self.city, self.geo)
         rng = np.random.default_rng(seed)
         pop = self.geo.W.population.to_numpy()

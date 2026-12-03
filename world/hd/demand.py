@@ -61,8 +61,11 @@ MODES = {
         "cab": Mode("cab", 40, 12.0, 1.5, 80, 1.00, 4, 0.0, 0.0, 0.0),
     },
     "sf_hd": {"cab": Mode("cab", 2.0, 0.85, 0.40, 8.0, 1.00, 4, 0.0, 0.0, 0.0)},
+    # New York and Chicago: one UberX-like product at the market tariff (world/cities.py)
+    "nyc_hd": {"cab": Mode("cab", 3.0, 1.20, 0.55, 10.0, 1.00, 4, 0.0, 0.0, 0.0)},
+    "chi_hd": {"cab": Mode("cab", 1.85, 0.75, 0.33, 7.5, 1.00, 4, 0.0, 0.0, 0.0)},
 }
-BETA_COST = {"pune_hd": -0.025, "sf_hd": -0.15}     # per currency unit (INR / USD)
+BETA_COST = {"pune_hd": -0.025, "sf_hd": -0.15, "nyc_hd": -0.15, "chi_hd": -0.15}     # per currency unit (INR / USD)
 BETA_TIME = -0.06                                   # per minute in vehicle
 
 
@@ -215,6 +218,94 @@ class SFDemand:
         return float(self.P[dow].sum())
 
 
+class ODDemand:
+    """Observed trip records replayed as an OD distribution per weekday-hour (New York, Chicago).
+
+    Inputs (scripts/51_od_prepare.py): data/<city>/hd/od_zones.gpkg (zone_id, geometry) and
+    data/<city>/hd/od_counts.parquet (dow, hour, o, d, trips), trips with both ends inside the
+    map, summed over one month. Each request draws (origin zone, destination zone) from that
+    weekday-hour's observed matrix, mixed with 2% of a gravity-balanced matrix so that zone
+    pairs never seen in the month stay possible, then nodes inside the zones by land use.
+    Same interface as SFDemand (P, od, daily_total, taz_ids, taz_nodes).
+    """
+
+    EPS = 0.02          # ASSUMPTION: weight of the smooth gravity matrix
+    L_KM = 4.0
+
+    def __init__(self, geo: Geography):
+        self.geo = geo
+        city = geo.city
+        d = city.data_dir / "hd"
+        zones = gpd.read_file(d / "od_zones.gpkg").to_crs(city.utm_crs).reset_index(drop=True)
+        counts = pd.read_parquet(d / "od_counts.parquet")
+        self.taz_ids = zones.zone_id.to_numpy()
+        zi = {z: i for i, z in enumerate(self.taz_ids)}
+        counts = counts[counts.o.isin(zi) & counts.d.isin(zi)]
+        T = len(zones)
+        self.C = np.zeros((7, 24, T, T))
+        np.add.at(self.C, (counts.dow.to_numpy(), counts.hour.to_numpy(), counts.o.map(zi).to_numpy(),
+                           counts.d.map(zi).to_numpy()), counts.trips.to_numpy(float))
+        pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(geo.nodes.x_m, geo.nodes.y_m), crs=city.utm_crs)
+        j = gpd.sjoin(pts, zones[["geometry"]], predicate="within", how="left")
+        j = j[~j.index.duplicated()]
+        node_z = j.index_right.to_numpy(dtype=float).copy()
+        miss = np.isnan(node_z)
+        cen = zones.geometry.centroid
+        if miss.any():
+            _, nn = cKDTree(np.c_[cen.x, cen.y]).query(np.c_[geo.nodes.x_m[miss], geo.nodes.y_m[miss]])
+            node_z[miss] = nn
+        self.node_taz = node_z.astype(int)
+        W = geo.W
+        w = (W.home + W.work + W.shop + W.food_night + W.leisure + W.hub + 0.5 * (W.education + W.health)
+             + W.airport).to_numpy()
+        self.taz_nodes = {}
+        for t in range(T):
+            idx = np.flatnonzero(self.node_taz == t)
+            if len(idx):
+                ww = w[idx]
+                self.taz_nodes[t] = (idx, ww / ww.sum() if ww.sum() > 0 else np.full(len(idx), 1 / len(idx)))
+        has = np.array([t in self.taz_nodes for t in range(T)])
+        self.C[:, :, ~has, :] = 0.0
+        self.C[:, :, :, ~has] = 0.0
+        self.P = self.C.sum(3)
+        self.D = self.C.sum(2)
+        xy = np.c_[cen.x, cen.y] / 1000
+        dist = np.sqrt(((xy[:, None] - xy[None]) ** 2).sum(-1)) * 1.3
+        dist[np.diag_indices(T)] = 0.5 * np.sqrt(zones.area.to_numpy() / 1e6)
+        self.F = np.exp(-dist / self.L_KM) * has[:, None] * has[None, :]
+        self._od = {}
+
+    def od(self, dow: int, hour: int) -> np.ndarray:
+        key = (dow, hour)
+        if key not in self._od:
+            c = self.C[dow, hour]
+            p, q = self.P[dow, hour] + 1e-9, self.D[dow, hour] + 1e-9
+            a, b = np.ones_like(p), np.ones_like(q)
+            for _ in range(40):
+                a = p / np.maximum(self.F @ b, 1e-12)
+                b = q / np.maximum(self.F.T @ a, 1e-12)
+            g = a[:, None] * self.F * b[None, :]
+            m = (1 - self.EPS) * c / max(c.sum(), 1e-9) + self.EPS * g / max(g.sum(), 1e-12)
+            self._od[key] = m / m.sum()
+        return self._od[key]
+
+    def daily_total(self, dow: int) -> float:
+        return float(self.P[dow].sum())
+
+
+OD_CITIES = ("nyc_hd", "chi_hd")
+
+
+def demand_model(geo: Geography):
+    """The data-driven demand of a high-detail city (None: purpose-based, as in Pune)."""
+    key = geo.city.key
+    if key == "sf_hd":
+        return SFDemand(geo)
+    if key in OD_CITIES:
+        return ODDemand(geo)
+    return None
+
+
 def _geojson_to_wkt(s):
     from shapely.geometry import shape
     return shape(json.loads(s)).wkt
@@ -223,7 +314,7 @@ def _geojson_to_wkt(s):
 # ---------------------------------------------------------------- generation
 
 def generate(city: City, geo: Geography, date, customers: pd.DataFrame, cust_latent: pd.DataFrame,
-             rng: np.random.Generator, sf: SFDemand | None = None, rain: float = 0.0,
+             rng: np.random.Generator, sf: "SFDemand | ODDemand | None" = None, rain: float = 0.0,
              scale: float = 1.0) -> pd.DataFrame:
     """One day of requests. Columns: t_request, customer_id, origin/dest zone and node,
     external_dest, purpose, mode (rider's chosen product), patience."""
@@ -232,7 +323,8 @@ def generate(city: City, geo: Geography, date, customers: pd.DataFrame, cust_lat
     weekend = dow >= 5
     m = city.market
     rows = []
-    if city.key == "sf_hd":
+    if sf is not None:
+        label = "trips" if isinstance(sf, ODDemand) else "sfcta"
         share = m.requests_per_day / sf.daily_total(2)               # calibrated on a Wednesday
         for h in range(24):
             lam = sf.P[dow, h].sum() * share * scale
@@ -249,7 +341,7 @@ def generate(city: City, geo: Geography, date, customers: pd.DataFrame, cust_lat
                 dn = int(rng.choice(d_idx, p=d_p))
                 if on == dn:
                     continue
-                rows.append((h * 3600 + rng.uniform(0, 3600), on, dn, -1, "sfcta"))
+                rows.append((h * 3600 + rng.uniform(0, 3600), on, dn, -1, label))
     else:
         W = geo.W
         zw = {p: geo.zone_nodes(W[p].to_numpy()) for p in set(f[0] for f in FLOWS) | set(f[1] for f in FLOWS)}

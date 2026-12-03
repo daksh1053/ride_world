@@ -27,7 +27,7 @@ from world.hd import lafa as L                  # noqa: E402
 from world.hd.run import Season                 # noqa: E402
 from world.hd.sim import HDDispatch             # noqa: E402
 
-START = {"sf_hd": "2025-03-03", "pune_hd": "2025-07-07"}
+START = {"sf_hd": "2025-03-03", "pune_hd": "2025-07-07", "nyc_hd": "2025-03-03", "chi_hd": "2025-03-03"}
 
 
 def day_metrics(tb, secs, policy_s):

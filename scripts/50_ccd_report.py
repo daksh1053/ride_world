@@ -25,7 +25,7 @@ import pandas as pd               # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "ccd"
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
-CITY = {"sf_hd": "San Francisco", "pune_hd": "Pune"}
+CITY = {"sf_hd": "San Francisco", "pune_hd": "Pune", "nyc_hd": "New York (Manhattan)", "chi_hd": "Chicago"}
 DAYS = 7
 # policy, label, colour, marker
 POL = [("baseline", "Baseline: nearest driver (min total pickup)", "#6b7280", "s"),
@@ -88,8 +88,9 @@ def style(ax):
 def fig_frontier():
     pairs = [("envy_per_driver_h", "Envy events per driver-hour  (lower = happier drivers)"),
              ("net_p10", "Net per hour of the lowest-earning 10% of drivers")]
-    fig, axes = plt.subplots(2, 2, figsize=(11, 8.4))
-    for r, city in enumerate(CITY):
+    cs = [c for c in CITY if load(c, "baseline")]
+    fig, axes = plt.subplots(len(cs), 2, figsize=(11, 4.2 * len(cs)), squeeze=False)
+    for r, city in enumerate(cs):
         for c, (k, lab) in enumerate(pairs):
             ax = axes[r, c]
             style(ax)
@@ -123,8 +124,9 @@ def fig_frontier():
 def fig_bars():
     keys = ["completion", "wait_min", "envy_per_driver_h", "free_wait_p90", "net_p10", "jain_hourly"]
     show = [p for p in POL if p[0] in ("baseline", "ccd_d30", "ccd", "fifo")]
-    fig, axes = plt.subplots(2, len(keys), figsize=(3.0 * len(keys), 6.3))
-    for r, city in enumerate(CITY):
+    cs = [c for c in CITY if load(c, "baseline")]
+    fig, axes = plt.subplots(len(cs), len(keys), figsize=(3.0 * len(keys), 3.15 * len(cs)), squeeze=False)
+    for r, city in enumerate(cs):
         for c, k in enumerate(keys):
             ax = axes[r, c]
             style(ax)
@@ -155,8 +157,9 @@ def fig_season():
     keys = [("envy_per_driver_h", "Envy events per driver-hour"), ("net_p10", "Net/h, lowest 10%"),
             ("completion", "Completed share"), ("pool", "Driver pool")]
     show = [p for p in POL if p[0] in ("baseline", "ccd_d30", "ccd", "fifo")]
-    fig, axes = plt.subplots(2, len(keys), figsize=(3.3 * len(keys), 6.0))
-    for r, city in enumerate(CITY):
+    cs = [c for c in CITY if load(c, "baseline")]
+    fig, axes = plt.subplots(len(cs), len(keys), figsize=(3.3 * len(keys), 3.0 * len(cs)), squeeze=False)
+    for r, city in enumerate(cs):
         for c, (k, lab) in enumerate(keys):
             ax = axes[r, c]
             style(ax)
@@ -258,7 +261,7 @@ td:first-child,th:first-child{{text-align:left}} .good{{background:var(--good)}}
 pre{{white-space:pre-wrap;font-size:13px;color:var(--ink2)}}
 </style></head><body>
 <h1>Contest-Credit Dispatch (CCD)</h1>
-<p>A deterministic rule for drivers who compete for the same riders, tested in the simulated San Francisco and Pune
+<p>A deterministic rule for drivers who compete for the same riders, tested in simulated San Francisco, Pune, New York (Manhattan) and Chicago
 over 7-day seasons (drivers who earn too little may quit). Only the choice of who gets which ride changes; repositioning
 is the same for every policy. Differences are paired by seed and shown as mean ± standard error over 3 seeds; green / red
 cells are more than 2 standard errors better / worse than the baseline.</p>

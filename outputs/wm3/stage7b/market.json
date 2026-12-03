@@ -37,5 +37,41 @@
   "share": 1,
   "batch": 4,
   "demand": 3.0
+ },
+ "nyc_hd": {
+  "scheme": {
+   "name": "per_trip",
+   "share": 0.0,
+   "surge_mult": 1.0,
+   "per_trip": 1.0,
+   "per_km": 0.4,
+   "per_min": 0.4,
+   "pickup_per_min": 0.0,
+   "pickup_free_min": 5.0,
+   "surge_flat": 0.0,
+   "scale": 1.2999429714228106
+  },
+  "supply_cut": 0.5,
+  "share": 1,
+  "batch": 4,
+  "demand": 3.0
+ },
+ "chi_hd": {
+  "scheme": {
+   "name": "per_trip",
+   "share": 0.0,
+   "surge_mult": 1.0,
+   "per_trip": 1.0,
+   "per_km": 0.4,
+   "per_min": 0.4,
+   "pickup_per_min": 0.0,
+   "pickup_free_min": 5.0,
+   "surge_flat": 0.0,
+   "scale": 1.4047007627928763
+  },
+  "supply_cut": 0.5,
+  "share": 1,
+  "batch": 4,
+  "demand": 3.0
  }
 }

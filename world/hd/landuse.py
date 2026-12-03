@@ -78,18 +78,26 @@ def _tile_for(lon, lat):
 
 
 def population_to_nodes(city: City, nodes: pd.DataFrame, boundary) -> np.ndarray:
-    """Resident population per road node from the GHSL 100 m grid."""
-    lon, lat = float(nodes.lon.mean()), float(nodes.lat.mean())
-    tif = GHSL / f"GHS_POP_E2025_GLOBE_R2023A_54009_100_V1_0_{_tile_for(lon, lat)}.tif"
-    with rasterio.open(tif) as src:
-        arr, tr = rasterio.mask.mask(src, boundary.to_crs("ESRI:54009").geometry, crop=True, nodata=0)
-    arr = np.where(arr[0] > 0, arr[0], 0)
-    rows, cols = np.nonzero(arr)
-    xs, ys = rasterio.transform.xy(tr, rows, cols)
-    cells = gpd.GeoSeries(gpd.points_from_xy(xs, ys), crs="ESRI:54009").to_crs(city.utm_crs)
+    """Resident population per road node from the GHSL 100 m grid (every tile the map touches)."""
+    tiles = sorted({_tile_for(lon, lat) for lon in (nodes.lon.min(), nodes.lon.max())
+                    for lat in (nodes.lat.min(), nodes.lat.max())})
     tree = cKDTree(nodes[["x_m", "y_m"]].to_numpy())
-    _, idx = tree.query(np.c_[cells.x, cells.y])
-    pop = np.bincount(idx, weights=arr[rows, cols], minlength=len(nodes))
+    pop = np.zeros(len(nodes))
+    for t in tiles:
+        tif = GHSL / f"GHS_POP_E2025_GLOBE_R2023A_54009_100_V1_0_{t}.tif"
+        with rasterio.open(tif) as src:
+            try:
+                arr, tr = rasterio.mask.mask(src, boundary.to_crs("ESRI:54009").geometry, crop=True, nodata=0)
+            except ValueError:                       # the map does not overlap this tile
+                continue
+        arr = np.where(arr[0] > 0, arr[0], 0)
+        rows, cols = np.nonzero(arr)
+        if not len(rows):
+            continue
+        xs, ys = rasterio.transform.xy(tr, rows, cols)
+        cells = gpd.GeoSeries(gpd.points_from_xy(xs, ys), crs="ESRI:54009").to_crs(city.utm_crs)
+        _, idx = tree.query(np.c_[cells.x, cells.y])
+        pop += np.bincount(idx, weights=arr[rows, cols], minlength=len(nodes))
     return pop
 
 

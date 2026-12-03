@@ -123,6 +123,7 @@ def main():
     ap.add_argument("--seed", type=int, default=21)
     ap.add_argument("--days", type=int, default=10)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--drivers", type=int, default=None, help="driver pool (default: world/hd/run.py HD)")
     a = ap.parse_args()
     out = Path(a.out) if a.out else ROOT / "outputs" / "ccd" / a.city / f"{a.policy}_s{a.seed}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +134,7 @@ def main():
         cur["p"] = Happy(make())
         return cur["p"]
 
-    S = Season(a.city, seed=a.seed, policy_factory=fac, log=lambda *x: None)
+    S = Season(a.city, seed=a.seed, policy_factory=fac, log=lambda *x: None, n_drivers=a.drivers)
     rows = []
     for d in pd.date_range(START[a.city], periods=a.days):
         t0 = time.time()

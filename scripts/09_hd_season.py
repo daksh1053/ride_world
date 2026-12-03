@@ -60,7 +60,7 @@ def plot(city, df, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--city", required=True, choices=["sf_hd", "pune_hd"])
+    ap.add_argument("--city", required=True, choices=["sf_hd", "pune_hd", "nyc_hd", "chi_hd"])
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--start", default="2025-03-03")
     ap.add_argument("--seed", type=int, default=0)

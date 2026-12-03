@@ -177,7 +177,12 @@ def load_agent_state(agent, state):
     """Load an agent checkpoint; checkpoints from before stage 6 have no matching head (it keeps
     its fresh initialisation)."""
     missing, unexpected = agent.load_state_dict(state, strict=False)
-    bad = [k for k in missing if not k.startswith(MATCH_KEYS)] + list(unexpected)
+    # per-city request-location tables of cities the checkpoint never saw (the agent does not use them)
+    have = {k.split(".")[-1] for k in state if ".node_b." in k}
+    def other_city(k):
+        return any(f".{t}." in k for t in ("node_b", "node_e", "node_b2", "node_e2", "ext_e")) and k.split(".")[-1] not in have
+    bad = [k for k in missing if not k.startswith(MATCH_KEYS) and not other_city(k)] \
+        + [k for k in unexpected if not other_city(k)]
     assert not bad, f"agent checkpoint mismatch: {bad[:5]}"
     return agent
 

@@ -44,7 +44,10 @@ def make_model(tabs, ck=None, **kw):
 
 def load(tag, tabs=None):
     ck = torch.load(MODELS / f"{tag}.pt", map_location=DEV)
-    return make_model(tabs or tables(), ck), ck
+    keys = sorted({k.split(".")[1] for k in ck["state"] if k.startswith("node_b.")})
+    if tabs is None or set(tabs) != set(keys):              # the checkpoint's own cities
+        tabs = {k: (tabs or {}).get(k) or WD.CityTables(k, DEV) for k in keys}
+    return make_model(tabs, ck), ck
 
 
 def fixed_snaps(split, n_per_city, seed):
@@ -113,12 +116,12 @@ def main():
     val = fixed_snaps("val", 48, seed=1)
     rng = np.random.default_rng(args.seed)
     print(f"== {args.tag}: {n_par / 1e6:.2f} M parameters ({sum(p.numel() for n, p in model.named_parameters() if n.startswith('node')) / 1e6:.2f} M in node tables), "
-          f"{len(pools['sf_hd'].files)} + {len(pools['pune_hd'].files)} training days, {len(val)} validation snapshots, on {DEV}", flush=True)
+          f"{' + '.join(str(len(p.files)) for p in pools.values())} training days ({', '.join(pools)}), {len(val)} validation snapshots, on {DEV}", flush=True)
     MODELS.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     best, log, t0, run = float("inf"), [], time.time(), {}
     for step in range(1, args.steps + 1):
-        key = WD.CITY_KEYS[rng.integers(2)]
+        key = WD.CITY_KEYS[rng.integers(len(WD.CITY_KEYS))]
         snaps = []
         for _ in range(args.batch):
             day, i = pools[key].sample()
@@ -137,7 +140,7 @@ def main():
             run[k] = 0.98 * run.get(k, float(v)) + 0.02 * float(v)
         if step % args.eval_every == 0 or step == args.steps:
             v = evaluate(model, val)
-            total = sum(v.values()) / 2
+            total = sum(v.values()) / len(WD.CITY_KEYS)
             log.append({"step": step, "min": (time.time() - t0) / 60, "val_total": total, **{f"train/{k}": x for k, x in run.items()}, **v})
             flag = ""
             if total < best:
@@ -146,7 +149,7 @@ def main():
                 flag = " *"
             heads = sorted({k.split("/")[1] for k in v})
             print(f"  step {step:6d}  {log[-1]['min']:.1f} min  val total {total:.4f}{flag}\n    " +
-                  "  ".join(f"{h} {v.get('sf_hd/' + h, float('nan')):.4f}/{v.get('pune_hd/' + h, float('nan')):.4f}" for h in heads), flush=True)
+                  "  ".join(f"{h} " + "/".join(f"{v.get(c + '/' + h, float('nan')):.4f}" for c in WD.CITY_KEYS) for h in heads), flush=True)
             pd.DataFrame(log).to_csv(OUT / f"train_{args.tag}.csv", index=False)
 
 

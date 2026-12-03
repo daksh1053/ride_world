@@ -20,9 +20,11 @@ from ..cities import City
 from .demand import MODES
 
 # ASSUMPTION: share of the fleet per product (Pune) and drivers per daily request.
-FLEET_SHARE = {"pune_hd": {"bike": 0.30, "auto": 0.35, "cab": 0.35}, "sf_hd": {"cab": 1.0}}
+FLEET_SHARE = {"pune_hd": {"bike": 0.30, "auto": 0.35, "cab": 0.35}, "sf_hd": {"cab": 1.0},
+               "nyc_hd": {"cab": 1.0}, "chi_hd": {"cab": 1.0}}
 COST_PER_KM = {"bike": 1.5, "auto": 3.0, "cab": 4.5}            # INR/km; SF cab uses market cost
-RESERVATION_HOURLY = {"pune_hd": 70.0, "sf_hd": 14.0}          # median, in local currency
+# ASSUMPTION: NYC higher (TLC minimum-pay rules), Chicago a little below SF
+RESERVATION_HOURLY = {"pune_hd": 70.0, "sf_hd": 14.0, "nyc_hd": 18.0, "chi_hd": 13.0}          # median, in local currency
 # ASSUMPTION: share of drivers who work on each day of the week (Mon..Sun), relative.
 DAY_WEIGHT = np.array([0.85, 0.9, 0.95, 1.0, 1.15, 1.15, 0.8])
 
@@ -43,7 +45,7 @@ def make_drivers(city: City, n: int, node_home: np.ndarray, node_zone: np.ndarra
     n_rat = rng.poisson(tenure * 1.5)
     starts, weights = zip(*m.shift_starts)
     shift = rng.choice(len(starts), size=n, p=np.array(weights) / sum(weights))
-    cost = np.array([m.cost_per_km if city.key == "sf_hd" else COST_PER_KM[md] for md in modes])
+    cost = np.array([m.cost_per_km if city.currency == "USD" else COST_PER_KM[md] for md in modes])
     ids = np.arange(start_id, start_id + n)
     profile = pd.DataFrame({
         "driver_id": ids, "mode": modes,

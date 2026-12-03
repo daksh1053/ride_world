@@ -399,6 +399,92 @@ CITIES["pune_hd"] = replace(
     traffic=replace(CITIES["pune"].traffic, external_share=0.12,
                     source=CITIES["pune"].traffic.source + "; extent widened to PCMC and Hinjewadi"))
 
+# nyc_hd and chi_hd (added 2026-12 for the supervisor's request to test on New York and
+# Chicago): same high-detail machinery, with demand replayed from public Uber + Lyft trip
+# records, origin zone -> destination zone per weekday and hour (world/hd/demand.ODDemand):
+#   New York: NYC TLC High Volume FHV trip records, March 2025, Manhattan taxi zones.
+#   Chicago:  City of Chicago "Transportation Network Providers - Trips", March 2025,
+#             community areas.
+# The congestion profiles reuse SF's shape scaled to an assumed congestion level.
+_SF_LEVEL = 0.497
+CITIES["nyc_hd"] = City(
+    key="nyc_hd", name="New York - Manhattan (detailed)",
+    osm_query="Manhattan, New York County, New York, USA",
+    utm_crs="EPSG:32618", currency="USD", timezone="America/New_York",
+    hwy_speeds_kph={**_COMMON, "motorway": 70, "motorway_link": 40, "trunk": 50, "trunk_link": 35,
+                    "primary": 35, "primary_link": 25, "secondary": 30, "secondary_link": 25,
+                    "tertiary": 28, "tertiary_link": 22, "residential": 25},
+    h3_res=8, show_boundary=False, country="US", tier="detailed", population=1_630_000, detail="high",
+    traffic=replace(
+        CITIES["sf"].traffic,
+        # ASSUMPTION: Manhattan congestion level 0.55 (TomTom lists New York among the slowest
+        # US cities; Manhattan is slower than the metro average)
+        tti_weekday=_scaled_tti(CITIES["sf"].traffic.tti_weekday, _SF_LEVEL, 0.55),
+        tti_weekend=_scaled_tti(CITIES["sf"].traffic.tti_weekend, _SF_LEVEL, 0.55),
+        gravity_km=3.5,
+        # ASSUMPTION: wet days about 1 in 3 all year (rain or snow)
+        rain_prob_by_month=(0.33, 0.30, 0.33, 0.33, 0.33, 0.30, 0.30, 0.28, 0.27, 0.27, 0.30, 0.33),
+        incidents_per_100km_day=3.0,
+        external_share=0.40, through_share=0.20, gateway_max_dist_m=2500.0,
+        source="ASSUMPTION: SF profile scaled to congestion level 0.55"),
+    market=replace(
+        CITIES["sf"].market,
+        # TLC HVFHV, March 2025 (scripts/51_od_prepare.py): 5.15 M Manhattan-internal Uber + Lyft
+        # trips, ~168k per Wednesday; 32% of Manhattan pickups leave Manhattan.
+        # ASSUMPTION: this company carries ~9% of the internal trips; leaving trips are added
+        # as intercity rides at 30% of internal (the observed 48% includes many short hops
+        # just over the bridges, which the gateway model would make too long).
+        requests_per_day=15000, weekend_factor=1.0,
+        ride_gravity_km=3.0, intercity_share=0.30,
+        external=(
+            ExternalDest("LaGuardia / Queens (RFK bridge)", (-73.927, 40.800), 10.0, 22.0, 0.30),
+            ExternalDest("JFK / Brooklyn (Brooklyn Bridge)", (-73.998, 40.708), 22.0, 40.0, 0.30),
+            ExternalDest("New Jersey (Lincoln Tunnel)", (-74.000, 40.759), 12.0, 25.0, 0.20),
+            ExternalDest("Bronx / Westchester (Harlem River)", (-73.930, 40.818), 12.0, 22.0, 0.20),
+        ),
+        n_drivers=2700, n_customers=100000,
+        # ASSUMPTION: NYC Uber-like tariff incl. TLC minimum-pay era prices, 2025 order of magnitude;
+        # the booking fee includes the congestion surcharges
+        base_fare=3.0, per_km=1.20, per_min=0.55, min_fare=10.0, booking_fee=4.0,
+        commission=0.25, cancel_fee=5.0, intercity_per_km=1.4, cost_per_km=0.20, max_pickup_min=12.0),
+)
+CITIES["chi_hd"] = City(
+    key="chi_hd", name="Chicago (detailed)", osm_query="Chicago, Illinois, USA",
+    utm_crs="EPSG:32616", currency="USD", timezone="America/Chicago",
+    hwy_speeds_kph={**_COMMON, "motorway": 90, "motorway_link": 50, "trunk": 60, "trunk_link": 40,
+                    "primary": 45, "primary_link": 35, "secondary": 40, "secondary_link": 30,
+                    "tertiary": 35, "tertiary_link": 30, "residential": 30},
+    h3_res=7, show_boundary=False, country="US", tier="detailed", population=2_660_000, detail="high",
+    traffic=replace(
+        CITIES["sf"].traffic,
+        # ASSUMPTION: congestion level 0.40, between SF and the US average
+        tti_weekday=_scaled_tti(CITIES["sf"].traffic.tti_weekday, _SF_LEVEL, 0.40),
+        tti_weekend=_scaled_tti(CITIES["sf"].traffic.tti_weekend, _SF_LEVEL, 0.40),
+        gravity_km=6.0,
+        rain_prob_by_month=(0.33, 0.30, 0.35, 0.37, 0.37, 0.33, 0.30, 0.28, 0.27, 0.30, 0.33, 0.33),
+        incidents_per_100km_day=2.0,
+        external_share=0.30, through_share=0.15, gateway_max_dist_m=2000.0,
+        source="ASSUMPTION: SF profile scaled to congestion level 0.40"),
+    market=replace(
+        CITIES["sf"].market,
+        # City of Chicago TNP trips, 3-30 March 2025 (scripts/51_od_prepare.py): 7.26 M trips,
+        # ~191k per Wednesday with both ends in the city; 10.5% of in-city pickups leave the city.
+        # ASSUMPTION: this company carries ~6.3% of them. O'Hare and Midway are inside the map.
+        requests_per_day=12000, weekend_factor=1.05,
+        ride_gravity_km=6.0, intercity_share=0.12,
+        external=(
+            ExternalDest("North suburbs (I-94 Edens)", (-87.747, 42.012), 20.0, 25.0, 0.35),
+            ExternalDest("West suburbs (I-290)", (-87.806, 41.873), 20.0, 25.0, 0.30),
+            ExternalDest("South suburbs (I-57 / I-94)", (-87.620, 41.645), 20.0, 25.0, 0.20),
+            ExternalDest("Evanston (Sheridan Rd)", (-87.676, 42.019), 6.0, 14.0, 0.15),
+        ),
+        n_drivers=2200, n_customers=90000,
+        # ASSUMPTION: Chicago Uber-like tariff, 2025 order of magnitude; booking fee includes
+        # the city's ground-transport tax
+        base_fare=1.85, per_km=0.75, per_min=0.33, min_fare=7.5, booking_fee=3.5,
+        commission=0.25, cancel_fee=5.0, intercity_per_km=1.0, cost_per_km=0.18, max_pickup_min=12.0),
+)
+
 TIERS = {"core": ["sf", "pune"], "metro": ["navimumbai", "thane", "arlington"],
          "medium": ["nagpur", "coimbatore", "chandigarh", "pittsburgh", "portland"],
          "small": ["panaji", "udaipur", "puducherry", "boulder", "annarbor"]}

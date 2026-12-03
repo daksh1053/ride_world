@@ -42,10 +42,10 @@ PENDING, R_OFFERED = S.PENDING, S.R_OFFERED
 
 SURGE_EVERY_S = 300.0
 DETOUR = 1.4          # road distance / straight line, fitted on simulated legs (1.37 SF, 1.43 Pune)
-SURGE_CAP = {"pune_hd": 1.5, "sf_hd": 2.5}       # ASSUMPTION; Indian aggregator rules cap surge
+SURGE_CAP = {"pune_hd": 1.5, "sf_hd": 2.5, "nyc_hd": 2.5, "chi_hd": 2.5}       # ASSUMPTION; Indian aggregator rules cap surge
 SURGE_SMOOTH = 0.5
 # ASSUMPTION: surge = 1 + gain x (demand / (idle + 1) - threshold); SF zones are smaller
-SURGE_RULE = {"pune_hd": (0.4, 0.7), "sf_hd": (0.25, 1.0)}
+SURGE_RULE = {"pune_hd": (0.4, 0.7), "sf_hd": (0.25, 1.0), "nyc_hd": (0.25, 1.0), "chi_hd": (0.3, 0.8)}
 
 
 class HDWorld(S.World):

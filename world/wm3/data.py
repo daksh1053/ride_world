@@ -17,7 +17,8 @@ import torch
 from .. import cities
 from . import features as FT
 
-CITY_KEYS = ["sf_hd", "pune_hd"]
+# cities the world model trains on (WM3_CITIES="sf_hd,pune_hd,nyc_hd,chi_hd" for the 4-city fine-tune)
+CITY_KEYS = os.environ.get("WM3_CITIES", "sf_hd,pune_hd").split(",")
 # dataset folder under data/<city>/ (wm3v2: legs cut short restored, pre-surge quotes; see STEPS.md)
 SUBDIR = os.environ.get("WM3_DATA", "wm3v2")
 I_X, I_Y = FT.D_COLS.index("x"), FT.D_COLS.index("y")

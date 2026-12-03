@@ -38,22 +38,26 @@ GRID = {"reposition_every": [0, 4, 10, 20], "max_moves": [20, 60, 150], "explore
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--city", required=True, choices=["sf_hd", "pune_hd"])
+    ap.add_argument("--city", required=True, choices=["sf_hd", "pune_hd", "nyc_hd", "chi_hd"])
     ap.add_argument("--days", type=int, default=120)
     ap.add_argument("--start", default="2025-01-06")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--blocks", action="store_true",
                     help="step 4: add random concentrated orders (HDDispatchBlocks) for action coverage")
+    ap.add_argument("--no-raster", action="store_true",
+                    help="skip the world-model-2 raster (world model 3 reads only the day tables)")
+    ap.add_argument("--name", default="", help="season folder name (default wm2_seed<seed>)")
     args = ap.parse_args()
     city = cities.get(args.city)
-    name = f"wm2_seed{args.seed}"
+    name = args.name or f"wm2_seed{args.seed}"
     run_dir = city.data_dir / "hd_runs" / name
     out = city.data_dir / "wm2"
     out.mkdir(parents=True, exist_ok=True)
-    cr = R.CityRaster(city)
-    np.savez_compressed(out / "static.npz", S=cr.S, cell_zone=cr.cell_zone.reshape(R.G, R.G),
-                        grid=np.array([cr.grid.x0, cr.grid.y0, cr.grid.cell_m]), static=np.array(R.STATIC),
-                        channels=np.array(R.CHANNELS), context=np.array(R.CONTEXT))
+    cr = None if args.no_raster else R.CityRaster(city)
+    if cr is not None:
+        np.savez_compressed(out / "static.npz", S=cr.S, cell_zone=cr.cell_zone.reshape(R.G, R.G),
+                            grid=np.array([cr.grid.x0, cr.grid.y0, cr.grid.cell_m]), static=np.array(R.STATIC),
+                            channels=np.array(R.CHANNELS), context=np.array(R.CONTEXT))
     rng = np.random.default_rng(args.seed)
     params = {}
 
@@ -62,16 +66,17 @@ def main():
         params.update(p)
         if args.blocks:
             params["blocks"] = 1.0
-            return HDDispatchBlocks(n_max={"sf_hd": 60, "pune_hd": 120}[args.city], seed=int(rng.integers(1 << 30)), **p)
+            return HDDispatchBlocks(n_max={"sf_hd": 60, "pune_hd": 120, "nyc_hd": 60, "chi_hd": 80}[args.city], seed=int(rng.integers(1 << 30)), **p)
         return HDDispatch(seed=int(rng.integers(1 << 30)), **p)
 
     season = Season(args.city, seed=args.seed, policy_factory=factory)
     rows = []
     for date in pd.date_range(args.start, periods=args.days):
         season.run_day(date, out_dir=run_dir)
-        X, C, Y, meta = cr.day(run_dir / str(date.date()), seed=args.seed)
-        meta.update({k: float(v) for k, v in params.items()})
-        R.save_day(out / f"{date.date()}.npz", X, C, Y, meta)
+        if cr is not None:
+            X, C, Y, meta = cr.day(run_dir / str(date.date()), seed=args.seed)
+            meta.update({k: float(v) for k, v in params.items()})
+            R.save_day(out / f"{date.date()}.npz", X, C, Y, meta)
         for f in ("ledger", "ratings", "trips"):          # not needed for v2; saves disk
             (run_dir / str(date.date()) / f"{f}.parquet").unlink(missing_ok=True)
         rows.append({**season.summary[-1], **params})

@@ -51,9 +51,11 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_NAME = "stage7b"
-CHUNK = {"sf_hd": 8, "pune_hd": 4}
-if os.environ.get("DRV2_CHUNK"):          # worlds per world-model batch, "SF,Pune" (smaller saves GPU memory)
-    CHUNK = dict(zip(["sf_hd", "pune_hd"], map(int, os.environ["DRV2_CHUNK"].split(","))))
+CHUNK = {"sf_hd": 8, "pune_hd": 4, "nyc_hd": 8, "chi_hd": 6}
+if os.environ.get("DRV2_CHUNK"):          # worlds per world-model batch, in --cities order (smaller saves GPU memory)
+    _cities = sys.argv[sys.argv.index("--cities") + 1:] if "--cities" in sys.argv else ["sf_hd", "pune_hd"]
+    _cities = [c for c in _cities if c.endswith("_hd")]
+    CHUNK.update(dict(zip(_cities, map(int, os.environ["DRV2_CHUNK"].split(",")))))
 ARMS = ("asap", "agents", "mixed")
 MIX_SHARE = 0.25
 _W = {}
@@ -303,7 +305,7 @@ def main():
     ap.add_argument("--platform", default="mbc_pre", help="stage-6 agent (data/wm3_models/<name>.pt)")
     ap.add_argument("--env", default="wm3_exo")
     ap.add_argument("--iters", type=int, default=40)
-    ap.add_argument("--groups", type=int, nargs=2, default=[24, 16], help="groups per iteration: SF, Pune")
+    ap.add_argument("--groups", type=int, nargs=2, default=[24, 16], help="groups per iteration, in --cities order")
     ap.add_argument("--H", type=int, default=90)
     ap.add_argument("--warm", type=int, default=20)
     ap.add_argument("--p-free", type=float, default=0.3, help="share of groups started at a free (no-menu) epoch")
@@ -363,7 +365,7 @@ def main():
     starts = {k: sorted((cities.get(k).data_dir / "wm3_rl" / "starts").glob("train_*.pkl")) for k in args.cities}
     vstarts = {k: sorted((cities.get(k).data_dir / "wm3_rl" / "starts").glob("val_*.pkl"))[: args.eval_starts] for k in args.cities}
     ctx = mp.get_context("spawn")
-    nw = dict(zip(["sf_hd", "pune_hd"], args.workers))
+    nw = dict(zip(args.cities, args.workers))
     pool = {k: ctx.Pool(nw[k], initializer=worker_init, initargs=(k, args.env, args.platform, str(p0path), arch, args.policy_device)) for k in args.cities}
     print(f"== {args.tag}: platform {args.platform}, H {args.H}, groups {args.groups}, market "
           + json.dumps(json.loads((out / "market.json").read_text())), flush=True)
@@ -396,7 +398,7 @@ def main():
         evals.append(evaluate(0, version))
         pd.concat(evals).to_csv(out / f"eval_{args.tag}.csv", index=False)
     for it in range(it0 + 1, args.iters + 1):
-        ng = dict(zip(["sf_hd", "pune_hd"], args.groups))
+        ng = dict(zip(args.cities, args.groups))
         tasks = [(k, {"path": str(wpath), "version": version, "start": starts[k][rng.integers(len(starts[k]))],
                       "seed": int(rng.integers(1 << 30)), "H": args.H, "warm": args.warm, "p_free": args.p_free})
                  for k in args.cities for _ in range(ng[k])]

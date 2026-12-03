@@ -77,7 +77,7 @@ class Types:
     home_pull: np.ndarray    # cost per minute of drive home at the end of the shift, money
 
 
-HOURLY = {"sf_hd": 1.3, "pune_hd": 1.2}        # typical net per online hour, median fares (stage 5-7 runs)
+HOURLY = {"sf_hd": 1.3, "pune_hd": 1.2, "nyc_hd": 1.3, "chi_hd": 1.3}        # typical net per online hour, median fares (stage 5-7 runs)
 
 
 def driver_types(key, nD, money, seed=2026):

@@ -112,7 +112,7 @@ def policy_for(L: S.DayLog, seed=0):
     info = json.loads(act["info"].iloc[min(5, len(act) - 1)] or "{}")
     p = {k: info[k] for k in ("reposition_every", "max_moves", "explore") if k in info}
     if act.policy.iloc[0] == "hd_blocks":
-        return HDDispatchBlocks(n_max={"sf_hd": 60, "pune_hd": 120}[L.g.city.key], seed=seed, **p)
+        return HDDispatchBlocks(n_max={"sf_hd": 60, "pune_hd": 120, "nyc_hd": 60, "chi_hd": 80}[L.g.city.key], seed=seed, **p)
     return HDDispatch(seed=seed, **p)
 
 

@@ -1,0 +1,4 @@
+sf_hd: 8,284 trips, normal-day scale 0.740, market scale 0.740 (market.json 1.101)
+nyc_hd: 12,613 trips, normal-day scale 0.874, market scale 1.300
+chi_hd: 10,094 trips, normal-day scale 0.944, market scale 1.405
+wrote /home/daksh/Desktop/btp/ride_world/outputs/wm3/stage7b/market.json

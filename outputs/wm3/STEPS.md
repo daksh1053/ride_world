@@ -768,3 +768,15 @@ Conclusion: the result carries over to both new cities, with the same pattern as
 5. Driver policy, 0.6M (same architecture as drv2_d3):
    `WM3_CITIES=sf_hd,pune_hd,nyc_hd,chi_hd DRV2_CHUNK=4,4 scripts/42_wm3_driver2_grpo.py --tag drv2_nc --cities nyc_hd chi_hd --env wm3_exo4 --hidden 128 --layers 4 --heads 8 --iters 20 --eval-every 10 --workers 2 1`
    Log: `outputs/wm3/stage7b/logs/42_drv2_nc.log`. The platform agent is the 2-city `mbc_pre`.
+   Round 10 (254 min): 25% of drivers on the agent vs the same drivers under ASAP, per online hour.
+   Values are medians over 12 held-out starts (validation days 2025-03-01…07), in fares.
+
+                  utility           net pay           others' net pay   starts positive
+     NYC r0       −0.045            −0.050 ± .016     +0.002            2/12
+     NYC r10      +0.257            +0.307 ± .025     −0.015            12/12
+     CHI r0       −0.037            −0.030 ± .013     +0.009            2/12
+     CHI r10      +0.229            +0.239 ± .020     −0.016            12/12
+
+   The agent beats ASAP on every held-out start in both new cities by round 10: NYC +10% of ASAP's 2.95 net per hour, Chicago +8% of 2.89.
+   This is the same pattern as SF at round 10 (+9%). Saved as `data/wm3_models/drv2_nc_it10.pt`.
+   With all drivers on the agent: NYC pickups 1375 → 1595 (+16%), wait 5.52 → 5.98 min; Chicago 1032 → 1145 (+11%), wait 6.12 → 6.58 min.

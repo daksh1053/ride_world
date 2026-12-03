@@ -941,8 +941,33 @@ section("Closing");
   txt(s, "github.com/daksh1053/ride_world · Questions?", { x: 0.7, y: 6.4, w: 6, h: 0.4, fontSize: 14, color: PEACH, bold: true });
 }
 
+// pptxgenjs writes chart categories as a one-level <c:multiLvlStrRef>; Google Slides cannot read that
+// and shows 1, 2, 3 ... on the axis. Rewrite it as the plain <c:strRef> every viewer reads.
+async function flatCategories(file) {
+  const JSZip = require("jszip");
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  let n = 0;
+  for (const name of Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f))) {
+    const xml = await zip.file(name).async("string");
+    const out = xml.replace(/<c:multiLvlStrRef>([\s\S]*?)<\/c:multiLvlStrRef>/g, (m, inner) => {
+      const f = (inner.match(/<c:f>[\s\S]*?<\/c:f>/) || [""])[0];
+      const cnt = (inner.match(/<c:ptCount[^>]*\/>/) || [""])[0];
+      const lvls = inner.match(/<c:lvl>[\s\S]*?<\/c:lvl>/g) || [];
+      if (lvls.length !== 1) return m;
+      n++;
+      return `<c:strRef>${f}<c:strCache>${cnt}${lvls[0].replace(/<\/?c:lvl>/g, "")}</c:strCache></c:strRef>`;
+    });
+    if (out !== xml) zip.file(name, out);
+  }
+  const flat = new JSZip();   // files only: folder entries break cloud viewers (zip.remove(dir) would drop its files)
+  for (const [name, e] of Object.entries(zip.files)) if (!e.dir) flat.file(name, await e.async("nodebuffer"), { createFolders: false });
+  fs.writeFileSync(file, await flat.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+  console.log(`flattened ${n} category lists`);
+}
+
 (async () => {
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);
+  await flatCategories(OUT);
   console.log("wrote", OUT);
 })();

@@ -784,10 +784,28 @@ Conclusion: the result carries over to both new cities, with the same pattern as
 
                   utility           net pay           others' net pay   starts positive
      NYC r20      +0.325            +0.386 ± .023     −0.030            12/12
-     CHI r20      +0.229 → +0.277   +0.299 ± .025     −0.024            12/12
+     CHI r20      +0.277            +0.299 ± .025     −0.024            12/12
 
    NYC +13% and Chicago +10% of ASAP's net per hour; still rising from round 10 (+10% / +8%).
    With all drivers on the agent: NYC pickups 1380 → 1638 (+19%), wait 5.51 → 6.18 min; Chicago 1031 → 1160 (+13%), wait 6.13 → 6.75 min. No declines.
    Saved as `data/wm3_models/drv2_nc_it20.pt` (final `drv2_nc.pt`).
    The text log stops at round 12: a `git stash` at 03:50 replaced the file while the run was appending to it.
    `train_drv2_nc.csv` and `eval_drv2_nc.csv` are complete.
+6. Simulator test of `drv2_nc_it20`.
+   Command: `scripts/43_wm3_driver2_execute.py --city {nyc_hd,chi_hd} --seed0 700 --n-seeds 6`.
+   Setup: 6 test-split days per city, with fresh drivers and riders and a 3-day warm-up. Same market as training: from t0 half the idle drivers log off and demand is ×3, with per-trip pay. Measured over 2 h.
+   Fix needed first: warm-up caches failed to pickle (`_quiet` lived in the importlib module 'ex27'); script 43 now pickles it as `__main__._quiet`, like the old caches.
+   Seeds 700 and 705 both drew 2025-03-10, with different warm-up states.
+
+                         NYC pickups  wait   net/h      Chicago pickups  wait   net/h
+      single offers        2383       7.76   2.141        1771         7.97   2.084
+      all take first       2209       5.38   2.025        1808         6.09   2.091
+      all on the agent     2463       5.58   2.210        1975         6.52   2.240
+
+   25% of drivers on the agent, their net pay vs the same drivers taking the first ride, per online hour:
+   - NYC +0.280 ± 0.029 (6/6 days, +14%); others −0.032 ± 0.009.
+   - Chicago +0.194 ± 0.042 (6/6 days, +9%); others −0.023 ± 0.009.
+
+   Result: holds in the simulator too, as in SF (+0.50, 6/6) and Pune (+0.05, 6/6).
+   - With every driver on the agent, pickups rise: NYC +11.5% and Chicago +9% over "all take first", for +0.2–0.4 min of wait.
+   - In NYC the one-offer-at-a-time platform picks up more riders than "all take first" (2383 vs 2209), but riders wait 2.4 min longer. The agent beats both.

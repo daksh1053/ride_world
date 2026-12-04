@@ -59,6 +59,7 @@ EX = _mod("ex27", "27_wm3_rl_execute.py")
 TR = EX.TR
 G42 = _mod("g42", "42_wm3_driver2_grpo.py")
 _quiet = EX._quiet          # the cached warm-up seasons were pickled from script 27 run as __main__
+EX._quiet.__module__ = "__main__"   # new warm-up caches pickle it the same way (as __main__._quiet, defined here)
 ARMS = ("single", "asap", "agents", "mixed")
 FOLDER = "wm3_rl/exec7b"
 

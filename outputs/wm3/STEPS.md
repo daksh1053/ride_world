@@ -780,3 +780,14 @@ Conclusion: the result carries over to both new cities, with the same pattern as
    The agent beats ASAP on every held-out start in both new cities by round 10: NYC +10% of ASAP's 2.95 net per hour, Chicago +8% of 2.89.
    This is the same pattern as SF at round 10 (+9%). Saved as `data/wm3_models/drv2_nc_it10.pt`.
    With all drivers on the agent: NYC pickups 1375 → 1595 (+16%), wait 5.52 → 5.98 min; Chicago 1032 → 1145 (+11%), wait 6.12 → 6.58 min.
+   Round 20 (finished 06:48, 485 min of training). Columns as for round 10:
+
+                  utility           net pay           others' net pay   starts positive
+     NYC r20      +0.325            +0.386 ± .023     −0.030            12/12
+     CHI r20      +0.229 → +0.277   +0.299 ± .025     −0.024            12/12
+
+   NYC +13% and Chicago +10% of ASAP's net per hour; still rising from round 10 (+10% / +8%).
+   With all drivers on the agent: NYC pickups 1380 → 1638 (+19%), wait 5.51 → 6.18 min; Chicago 1031 → 1160 (+13%), wait 6.13 → 6.75 min. No declines.
+   Saved as `data/wm3_models/drv2_nc_it20.pt` (final `drv2_nc.pt`).
+   The text log stops at round 12: a `git stash` at 03:50 replaced the file while the run was appending to it.
+   `train_drv2_nc.csv` and `eval_drv2_nc.csv` are complete.

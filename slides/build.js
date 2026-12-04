@@ -252,7 +252,7 @@ section("Opening");
   // middle
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 4.95, y: 2.35, w: 3.45, h: 3.5, rectRadius: 0.08, fill: { color: NAVY }, line: { color: NAVY } });
   txt(s, "Ride World simulator", { x: 5.15, y: 2.55, w: 3.05, h: 0.4, fontSize: 17, bold: true, color: WHITE });
-  txt(s, "San Francisco and Pune on real roads · people with hidden habits · offers, rejections, cancellations · 7–14 day seasons where drivers quit",
+  txt(s, "SF and Pune, plus New York and Chicago from real trip data · people with hidden habits · offers, rejections, cancellations · 7–14 day seasons where drivers quit",
     { x: 5.15, y: 3.05, w: 3.05, h: 1.6, fontSize: 13, color: "D6DCE8" });
   txt(s, "The referee: every method is run here", { x: 5.15, y: 4.95, w: 3.05, h: 0.6, fontSize: 13, bold: true, color: PEACH });
   arrow(s, 4.5, 4.1, 4.93, 4.1, { color: ORANGE, width: 2.5 });
@@ -818,29 +818,73 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
   card(s, 8.7, 2.3, 4.0, 3.3, "Action each decision", "wait\ntake one of 6 rides\ndrive to one of 3 busy zones\n\nAim: the driver's own utility over 45 imagined minutes (income target, cost, pull home).", { bodySize: 13 });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 6.1, w: 12.1, h: 0.7, rectRadius: 0.06, fill: { color: "FBF3EE" }, line: { color: ORANGE, width: 1.25, dashType: "dash" } });
   txt(s, [{ text: "IN PROGRESS   ", options: { bold: true, color: ORANGE, charSpacing: 1.5, fontSize: 11 } },
-    { text: "Status (Dec 2): round 0 evaluated; GRPO rounds 1–30 running on a shared A100 (~9 GB budget) after two GPU-memory restarts", options: { bold: true, color: NAVY } }],
+    { text: "Status (Dec 4): rounds 0, 10 and 20 evaluated (next slide); rounds 21–30 running on a shared A100", options: { bold: true, color: NAVY } }],
     { x: 0.8, y: 6.15, w: 11.7, h: 0.6, fontSize: 13, valign: "middle" });
   foot(s, "world/wm3/drivers2.py DriverPolicy3 · scripts/42 --feat 3 · outputs/wm3/stage7b/logs/run_v3.sh");
 }
 {
-  const s = content("Realistic drivers · results so far", "The 105M policy is built and evaluated before training; its GRPO rounds are running",
-    "Round 0 is the 105M policy with random weights, evaluated with the same protocol as the size comparison: 25% of drivers on the agent vs the same drivers taking the first ride, 12 held-out starts per city. Before training it is slightly worse than taking the first ride (SF -0.08, Pune -0.01 net per hour) and already declines and moves more often than the first-ride rule. Training on the shared server stalled twice on GPU memory: first the 1.5 GB workers ran out in warm-up steps, then the SF worker looped on out-of-memory for 15 hours at 2.2 GB. It restarted on Dec 2 with 3.2 GB workers. Results by round will replace the 105M bar.");
-  claim(s, 0.6, 1.7, 6.6, "SF: gain over taking the first ride (net per hour)");
-  bars(s, 0.6, 2.05, 6.6, 3.0, ["0.6M (v2)", "30M (v2)", "60M (v2)", "105M (v3), before training"], [["gain", [0.887, 0.644, 0.902, -0.083]]], { fmt: "+0.00;-0.00", colors: [BLUE], cat: 11 });
-  card(s, 0.6, 5.25, 6.6, 1.4, "Before training (random weights)", "Net per hour vs first ride: SF −0.08, Pune −0.01. Per evaluation start it already declines 52 (SF) / 79 (Pune) offers and moves 9 / 22 times; first-ride drivers never do.", { bodySize: 12.5 });
-  card(s, 7.5, 1.75, 5.2, 2.6, "Status (Dec 2)", null);
-  [["done", "v3 inputs, 105M architecture, round-0 evaluation", GREEN], ["running", "GRPO rounds 1–30 (restarted with 3.2 GB workers)", ORANGE],
-    ["next", "rounds 10/20/30 evaluations, simulator test", MUTED]].forEach(([t, b, c], i) => {
-    chip(s, 7.7, 2.35 + i * 0.62, 1.0, 0.4, t, c, WHITE, 11);
-    txt(s, b, { x: 8.85, y: 2.37 + i * 0.62, w: 3.75, h: 0.5, fontSize: 12, color: INK2 });
-  });
-  card(s, 7.5, 4.5, 5.2, 2.15, "What it will tell us", "If the richer view (forecast, competition nearby, shift clock) teaches drivers when waiting pays, the 105M bar rises above the v2 policies; an ablation with v3 inputs on the 0.6M policy separates realism from size.", { bodySize: 12.5, dark: true });
-  foot(s, "outputs/wm3/stage7b/eval_drv3_100m.csv (round 0) · logs/42_drv3_100m.log · the run continues");
+  const s = content("Realistic drivers · results so far", "By round 20 the 105M policy beats 'take the first ride', but learns far slower than the 0.6M policy",
+    "Same protocol at every round: 25% of drivers on the agent vs the same drivers taking the first ride, 12 held-out starts per city, mean gain in net pay per online hour. 105M v3: round 0 SF -0.083, Pune -0.012; round 10 SF -0.042, Pune -0.007; round 20 SF +0.177 +- 0.041 (11 of 12 starts positive), Pune +0.016 +- 0.005 (9 of 12). The 0.6M v2 policy at the same rounds: SF -0.044, +0.396, +0.878; Pune -0.007, +0.036, +0.069. So at round 20 the 105M policy has a fifth of the 0.6M gain in SF and a quarter in Pune. Rounds take 1.5 to 3 hours on the shared A100 (out-of-memory restarts when other jobs fill the GPU); rounds 21-30 are running. Whether the richer view pays off is not yet answered: the larger model may simply need more rounds, and the ablation with v3 inputs on the 0.6M policy is still to run.");
+  claim(s, 0.6, 1.7, 6.0, "SF: gain over taking the first ride, by training round");
+  lines(s, 0.6, 2.05, 6.0, 3.0, ["round 0", "round 10", "round 20"], [["0.6M (v2)", [-0.044, 0.396, 0.878]], ["105M (v3)", [-0.083, -0.042, 0.177]]],
+    { fmt: "0.0", colors: [MUTED, BLUE], min: -0.2 });
+  claim(s, 6.75, 1.7, 5.95, "Pune: gain over taking the first ride, by training round");
+  lines(s, 6.75, 2.05, 5.95, 3.0, ["round 0", "round 10", "round 20"], [["0.6M (v2)", [-0.007, 0.036, 0.069]], ["105M (v3)", [-0.012, -0.007, 0.016]]],
+    { fmt: "0.00", colors: [MUTED, ORANGE], min: -0.02 });
+  stat(s, 0.6, 5.3, 2.9, "+0.18", "105M round 20, SF (11 of 12 starts); 0.6M: +0.88", BLUE);
+  stat(s, 3.7, 5.3, 2.9, "+0.016", "105M round 20, Pune (9 of 12 starts); 0.6M: +0.069", ORANGE);
+  card(s, 6.75, 5.25, 5.95, 1.45, "Status (Dec 4)", "Rounds 21–30 running (1.5–3 h per round on a shared GPU). Open question: does the richer view need more rounds, or does it not help? Next: v3 inputs on the 0.6M policy.", { bodySize: 12.5, dark: true });
+  foot(s, "outputs/wm3/stage7b/eval_drv3_100m.csv, eval_drv2_d3.csv · 12 held-out starts per city · mean net pay per online hour");
 }
 
 // ================================================================== EVALS
+section("New cities: New York and Chicago");
+divider("05", "Both solutions in New York and Chicago", "Two new cities built from real ride-hail trips, then the same tests: CCD seasons, and the driver agent trained in a world model that has learned the new cities",
+  "Requested by the supervisor: test both algorithms on New York and Chicago data. Nothing in either method was tuned for these cities; the world model was fine-tuned on their simulator logs, as it was for SF and Pune.");
+{
+  const s = content("New cities · the data", "Manhattan and Chicago: real road maps and the real ride-hail trips of March 2025",
+    "Demand replays the observed trips for every (weekday, hour, origin zone, destination zone), with 2% smoothing by a gravity model so empty cells are not impossible. New York: NYC TLC high-volume for-hire trips (Uber and Lyft), March 2025, 5.15 million trips inside Manhattan, about 168 thousand on a Wednesday; 32% of Manhattan pickups leave the borough and go to gateways (airports, New Jersey, Bronx). Chicago: City of Chicago transportation network trips, 3-30 March 2025, 7.26 million trips, about 191 thousand on a Wednesday; 10.5% leave the city. Road maps from OpenStreetMap, congestion calibrated as for SF. Fleet size chosen so that day 1 serves about 82% of riders with about 4 minutes of wait, close to SF and Pune. Tariffs are estimates of local Uber fares.");
+  img(s, "fig_cities.png", 0.5, 1.65, 6.9, 5.2, "Manhattan and Chicago road networks over real ride-hail pickup density");
+  card(s, 7.7, 1.75, 5.0, 1.55, "New York (Manhattan)", "4,546 junctions · 87 zones · 2,700 drivers\nNYC TLC Uber/Lyft trips, March 2025: 5.15 M inside Manhattan; 32% leave it", { bodySize: 12.5 });
+  card(s, 7.7, 3.45, 5.0, 1.55, "Chicago", "29,559 junctions · 134 zones · 2,200 drivers\nCity of Chicago ride-hail trips, 3–30 March 2025: 7.26 M; 10.5% leave the city", { bodySize: 12.5 });
+  card(s, 7.7, 5.15, 5.0, 1.55, "Demand = the observed trips", "Each weekday hour replays the real origin → destination counts (98%), with 2% gravity smoothing. Day 1: ~82% of riders served, ~4 min wait.", { bodySize: 12.5, dark: true });
+  foot(s, "scripts/51_od_prepare.py · world/hd/demand.py ODDemand · world/cities.py nyc_hd, chi_hd · slides/figures/make_city_maps.py");
+}
+{
+  const s = content("New cities · CCD", "CCD carries over unchanged: queue-jumping −79% in New York and −87% in Chicago",
+    "Same protocol as SF and Pune: held-out seeds 21-23, 7-day seasons from 3 March 2025 with driver churn, paired by seed with the nearest-driver rule; delta = 60 s. Queue-jumping (envy) per driver-hour: New York 0.794 -> 0.164 (-79%), Chicago 0.640 -> 0.081 (-87%); lower on 21 of 21 seed-days in both cities. Riders served -0.5 / -0.2 points; rider wait +0.16 min (9 s) / +0.10 min (6 s). Lowest-10% net pay per hour +4.8% New York (higher on 17 of 21 days), +15.5% Chicago (21 of 21). The queue (longest-waiting-first) again removes envy but loses 6-7 points of riders served and adds 2.2 minutes of wait.");
+  const L = ["Nearest driver", "CCD 30 s", "CCD 60 s", "Queue"];
+  const cw = 5.95, ch = 2.2;
+  claim(s, 0.6, 1.7, cw, "Queue-jumping per driver-hour: −79% NYC, −87% Chicago");
+  bars(s, 0.6, 2.05, cw, ch, L, [["New York", [0.794, 0.355, 0.164, 0.005]], ["Chicago", [0.640, 0.215, 0.081, 0.013]]]);
+  claim(s, 6.75, 1.7, cw, "Rider wait (min): +9 s NYC, +6 s Chicago; the queue adds 2.2 min");
+  bars(s, 6.75, 2.05, cw, ch, L, [["New York", [3.77, 3.86, 3.93, 6.16]], ["Chicago", [4.16, 4.20, 4.25, 6.34]]]);
+  claim(s, 0.6, 4.4, cw, "Riders served (%): −0.5 / −0.2 points with CCD; the queue loses 6–8");
+  bars(s, 0.6, 4.75, cw, ch, L, [["New York", [83.3, 82.8, 82.8, 75.8]], ["Chicago", [83.6, 83.3, 83.4, 77.0]]], { fmt: "0.0" });
+  claim(s, 6.75, 4.4, cw, "Net pay per hour, lowest-earning 10%: +4.8% NYC, +15.5% Chicago");
+  bars(s, 6.75, 4.75, cw, ch, L, [["New York", [12.38, 12.82, 12.95, 12.11]], ["Chicago", [5.99, 6.82, 6.87, 6.77]]], { fmt: "0.0" });
+  foot(s, "outputs/ccd/{nyc_hd,chi_hd} · seeds 21–23 × 7 days, paired by seed · envy lower on 21 of 21 seed-days in both cities");
+}
+{
+  const s = content("New cities · driver agents", "The 0.6M driver agent, trained in the world model, beats 'take the first ride' on unseen New York and Chicago days",
+    "Pipeline, as for SF and Pune: 72 simulator days per city -> world model fine-tuned on all four cities (10,000 steps; the new cities' errors land in the SF-Pune range) -> 0.6M policy trained by GRPO for 20 rounds in imagination, same market (half the idle drivers log off, demand x3, per-trip pay scaled to each city's fares). Imagined, 12 held-out starts: round 0 NYC -0.058 / Chicago -0.041; round 10 +0.289 / +0.250; round 20 +0.374 +- 0.023 / +0.293 +- 0.025, 12 of 12 starts. Simulator, 6 unseen test days per city, 2 hours: the 25% of drivers on the agent earn NYC +0.280 +- 0.029 (+14%) and Chicago +0.194 +- 0.042 (+9%) more per online hour than the same drivers taking the first ride, on 6 of 6 days; other drivers lose 0.03 / 0.02. With every driver on the agent, pickups NYC 2209 -> 2463 (+11.5%), Chicago 1808 -> 1975 (+9%), at +0.2 / +0.4 min of rider wait. As in SF, imagination slightly overstates the gain (+0.37 vs +0.28 in NYC).");
+  claim(s, 0.6, 1.7, 6.0, "Gain over taking the first ride, in imagination, by round");
+  lines(s, 0.6, 2.05, 6.0, 2.6, ["round 0", "round 10", "round 20"], [["New York", [-0.058, 0.289, 0.374]], ["Chicago", [-0.041, 0.250, 0.293]]],
+    { fmt: "0.0", colors: [BLUE, ORANGE], min: -0.1 });
+  claim(s, 6.75, 1.7, 5.95, "In the simulator, 6 unseen days per city (2 h)");
+  table(s, [["", "NYC pickups", "NYC wait", "Chicago pickups", "Chicago wait"],
+    ["Single offers", "2383", "7.8 min", "1771", "8.0 min"], ["All take first", "2209", "5.4 min", "1808", "6.1 min"],
+    ["All on the agent", "2463", "5.6 min", "1975", "6.5 min"]],
+    { x: 6.75, y: 2.15, w: 5.95, colW: [1.75, 1.05, 1.0, 1.15, 1.0], fontSize: 12, rowH: 0.45 });
+  stat(s, 6.75, 4.2, 2.9, "+14% / +9%", "agent drivers' net per hour, NYC / Chicago (6 of 6 days each)", BLUE);
+  stat(s, 9.8, 4.2, 2.9, "−0.03 / −0.02", "other drivers' net per hour: the agents compete", ORANGE);
+  card(s, 0.6, 4.95, 6.0, 1.75, "Same pipeline, new cities", "72 simulator days per city → world model fine-tuned on 4 cities → 0.6M policy, 20 GRPO rounds in imagination → tested in the simulator. Nothing was tuned per city except the pay scale.", { bodySize: 12.5 });
+  card(s, 6.75, 5.55, 5.95, 1.15, null, "As in SF and Pune: the gain is real, and it comes partly from other drivers, the competition CCD settles by rule.", { dark: true, bodySize: 12.5 });
+  foot(s, "scripts/17, 18 (wm3_exo4), 25, 42 (drv2_nc), 43 · outputs/wm3/stage7b/eval_drv2_nc.csv · data/{nyc_hd,chi_hd}/wm3_rl/exec7b");
+}
+
 section("Evaluations");
-divider("05", "Evaluations", "Is the learned model really a world model? And how do the two solutions compare on the same yardstick?",
+divider("06", "Evaluations", "Is the learned model really a world model? And how do the two solutions compare on the same yardstick?",
   "Ten world-model criteria from the literature, each tested against the simulator on unseen days, followed by the joint evaluation of both solutions.");
 {
   const s = content("Evaluation · eight hours alone and shocks", "On track for 8 hours but drifting; supply shocks right in size, price shocks a third",
@@ -891,14 +935,14 @@ divider("05", "Evaluations", "Is the learned model really a world model? And how
   const s = content("Evaluation · both solutions, one yardstick", "The final comparison: deterministic rule vs learned agents vs today's rule",
     "What exists so far for each solution, and where they are not yet comparable. Values are SF / Pune. The 0.6M agent column comes from the demand x3 menu market, single days; its envy, fairness and quit metrics were not measured.");
   table(s, [["Metric (season, held-out seeds)", "Nearest driver", "CCD (δ = 60 s)", "Driver agents (0.6M)", "Driver agents (105M v3)"],
-    ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "pickups +12% / +5% (all drivers on it)", "in training"],
-    ["Rider wait", "baseline", "+0.23 / +0.09 min", "+0.3 to 0.45 min", "in training"],
+    ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "pickups +12% / +5% (all drivers on it)", "simulator test after round 30"],
+    ["Rider wait", "baseline", "+0.23 / +0.09 min", "+0.3 to 0.45 min", "—"],
     ["Envy events per driver-hour", "1.20 / 0.32", "−80% / −73%", "not measured", "—"],
-    ["Net per hour", "baseline", "lowest 10%: +7.8% / +12.9%", "agents +16% / +11%; others −0.11 (SF)", "round 0: −0.08 / −0.01"],
+    ["Net per hour", "baseline", "lowest 10%: +7.8% / +12.9%", "agents +16% / +11%; others −0.11 (SF)", "round 20 (imagined): +0.18 / +0.02"],
     ["Fairness of income (Jain, Gini)", "baseline", "Jain +.015 / +.013", "not measured", "—"],
     ["Drivers quitting over the season", "baseline", "+0.2 / −0.8 (n.s.)", "single days: no seasons", "—"]],
     { x: 0.6, y: 1.75, w: 12.1, colW: [3.1, 2.0, 2.3, 2.5, 2.2], fontSize: 12.5, rowH: 0.45 });
-  card(s, 0.6, 5.3, 12.1, 1.45, "Not yet one yardstick", "CCD was tested in 7-day seasons of the normal market (seeds 21–23); the driver agents on single unseen days of the demand × 3 menu market. Next: run the agents through the same season harness (envy, lowest-10% income, quits).", { bodySize: 13 });
+  card(s, 0.6, 5.3, 12.1, 1.45, "Not yet one yardstick", "CCD was tested in 7-day seasons of the normal market (seeds 21–23); the driver agents on single unseen days of the demand × 3 menu market. Both carry over to New York and Chicago (CCD envy −79% / −87%; agents +14% / +9%). Next: run the agents through the same season harness (envy, lowest-10% income, quits).", { bodySize: 13 });
   foot(s, "outputs/ccd/ccd_report.html · outputs/wm3/stage7b");
 }
 
@@ -911,12 +955,13 @@ section("Closing");
   bullets(s, ["Contests: interchangeable drivers defined from each rider's own pickup slack; a hard per-ride bound on rider cost, zero after 5 min",
     "A free clock kept through rejections and repositioning as the priority: with contests, this gives the whole effect in ablations",
     "Tested and reported honestly: zero-sum credits and value allocation are neutral on these metrics",
-    "Driver-centred measurement: envy, skipped-closer and waiting events, identical for all policies, in seasons with churn"],
+    "Driver-centred measurement: envy, skipped-closer and waiting events, identical for all policies, in seasons with churn",
+    "Holds in four cities: envy −80% SF, −73% Pune, −79% New York, −87% Chicago"],
     { x: 0.85, y: 2.4, w: 5.55, h: 4.1, fontSize: 13.5 });
   card(s, 6.75, 1.8, 5.95, 4.8, "B · Learned world model and agents", null);
   bullets(s, ["Entity-level hybrid world model of a ride city: learned people and demand, coded mechanics; responds to orders at the right size",
     "Decisions trained in imagination and verified in the simulator: repositioning, matching, driver agents",
-    "A market design where driver choice matters, and agents that beat 'take the first ride' on unseen days",
+    "A market design where driver choice matters, and agents that beat 'take the first ride' on unseen days in SF, Pune, New York and Chicago",
     "Driver-policy scaling study (0.6M to 105M) and the training fixes it required"],
     { x: 7.0, y: 2.4, w: 5.5, h: 4.1, fontSize: 13.5 });
 }
@@ -924,7 +969,7 @@ section("Closing");
   const s = content("Next steps", "From here to the final evaluation",
     "Ordered by what the semester evaluation needs first: finish the CCD seasons and the 105M run, then compare both on one yardstick, then fix the world model's known gaps.");
   table(s, [["#", "Step", "Why"], ["1", "Simplify CCD to contests + free clock; test credits where contests repeat more", "Ablations: credits and value allocation added nothing measurable"],
-    ["2", "Finish the 105M v3 driver policy; simulator test", "Does realism teach drivers when to wait?"],
+    ["2", "Finish the 105M v3 driver policy (round 20 of 30: +0.18 SF); simulator test; v3 inputs on 0.6M", "Does realism teach drivers when to wait, or only need more rounds?"],
     ["3", "Joint evaluation: CCD vs driver agents vs nearest driver", "One yardstick for both solutions"],
     ["4", "CCD inside the world model: train drivers against CCD", "How drivers adapt when competition is settled fairly"],
     ["5", "Day-level hidden factor; demand that stops reading its own imagined requests", "World model: spread of futures and drift"],

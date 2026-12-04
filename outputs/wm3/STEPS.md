@@ -809,3 +809,21 @@ Conclusion: the result carries over to both new cities, with the same pattern as
    Result: holds in the simulator too, as in SF (+0.50, 6/6) and Pune (+0.05, 6/6).
    - With every driver on the agent, pickups rise: NYC +11.5% and Chicago +9% over "all take first", for +0.2–0.4 min of wait.
    - In NYC the one-offer-at-a-time platform picks up more riders than "all take first" (2383 vs 2209), but riders wait 2.4 min longer. The agent beats both.
+
+### drv3_100m round 20 (evaluated 2026-12-04 19:18 on audio)
+25% of drivers on the agent vs the same drivers taking the first ride: mean net-pay gain per online hour, 12 held-out starts.
+
+| | round 0 | round 10 | round 20 |
+|---|---|---|---|
+| SF, 105M | −0.083 | −0.042 | **+0.177 ± 0.041** (11/12 starts) |
+| SF, 0.6M at the same round | −0.044 | +0.396 | +0.878 |
+| Pune, 105M | −0.012 | −0.007 | **+0.016 ± 0.005** (9/12) |
+| Pune, 0.6M at the same round | −0.007 | +0.036 | +0.069 |
+
+- The 105M policy now beats ASAP, but at round 20 it has about a fifth (SF) and a quarter (Pune) of the 0.6M gain. Others' net pay: SF −0.043.
+- The run was restarted around 17:00 after a worker ran out of GPU memory on the shared GPU. Rounds 21–30 are running at 1.5–3 h each.
+
+Deck (`slides/build.js`):
+- New section 05 "Both solutions in New York and Chicago": data with `slides/figures/fig_cities.png`, CCD, and driver agents.
+- The 105M results slide now shows rounds 0/10/20 against the 0.6M policy.
+- Chart categories are written as plain `strRef`, so Google Slides shows the labels.

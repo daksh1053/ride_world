@@ -162,7 +162,7 @@ section("Opening");
     transparency: 55, altText: "Road networks of the simulated cities" });
   txt(s, "B.TECH PROJECT · SEMESTER 1 EVALUATION", { x: 0.7, y: 0.7, w: 6, h: 0.35, fontSize: 12, bold: true, color: PEACH, charSpacing: 1.5 });
   txt(s, "Fair dispatch for competing ride-hailing drivers", { x: 0.7, y: 1.9, w: 5.9, h: 1.9, fontSize: 38, bold: true, color: WHITE, fontFace: FONT });
-  txt(s, "A deterministic matching rule, and a learned world model of the city in which platform and drivers learn to decide",
+  txt(s, "A deterministic matching rule, and a learned world model of the city used to train the platform's and drivers' decisions",
     { x: 0.7, y: 3.95, w: 5.6, h: 1.2, fontSize: 17, color: "D6DCE8" });
   txt(s, "Daksh · github.com/daksh1053/ride_world", { x: 0.7, y: 6.5, w: 6, h: 0.4, fontSize: 13, color: "BFC8D8" });
   s.addNotes("The talk: the problem of drivers competing for the same riders, why it matters, what exists, and two solutions: a new deterministic rule (CCD) and a learned world model in which decisions are trained. Both are tested in a simulated city on real road networks.");
@@ -233,7 +233,7 @@ section("Opening");
     ["Rec2Assign (Chen et al., ICDE 2026)", "Recommend tasks to many workers; favour low assignment success", "Recommend-then-choose crowdsourcing, grid flows; no rider wait bound"],
     ["World models (Ha & Schmidhuber, Dreamer, MuZero)", "Learn the environment, train decisions in imagination", "Single-agent games; not a city of interacting drivers and riders"],
   ], { x: 0.6, y: 1.75, w: 12.1, colW: [3.3, 4.2, 4.6], fontSize: 12.5, rowH: 0.52 });
-  txt(s, "Gap: a dispatch rule that settles competition between drivers explicitly, with a hard bound on what each rider gives up, and a way to test such rules (and learned ones) in a faithful city.",
+  txt(s, "Gap: a dispatch rule that settles competition between drivers explicitly, with a hard bound on what each rider gives up, and a realistic simulated city to test such rules (and learned ones) in.",
     { x: 0.6, y: 5.75, w: 12.1, h: 0.7, fontSize: 15, bold: true, color: NAVY });
   foot(s, "reproduce/paper1_ltf, reproduce/paper2_vfdcfmvd · scripts/04_papers.py · Balancing_Competition_for_Fairness-Aware_Task_Recommendation (ICDE 2026)");
 }
@@ -247,14 +247,14 @@ section("Opening");
   chip(s, 0.85, 2.0, 0.7, 0.45, "A", ORANGE, WHITE, 16);
   txt(s, "Contest-Credit Dispatch", { x: 1.7, y: 2.02, w: 2.7, h: 0.45, fontSize: 17, bold: true, color: NAVY });
   bullets(s, ["Deterministic rule, no training", "Contests: drivers who are almost equally good for a rider",
-    "Priority by waiting time and owed value", "Hard bound on each rider's extra pickup", "New: what we can claim"],
+    "Priority by waiting time and owed value", "Hard bound on each rider's extra pickup", "The new contribution"],
     { x: 0.85, y: 2.7, w: 3.45, h: 3.5, fontSize: 14 });
   // middle
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 4.95, y: 2.35, w: 3.45, h: 3.5, rectRadius: 0.08, fill: { color: NAVY }, line: { color: NAVY } });
   txt(s, "Ride World simulator", { x: 5.15, y: 2.55, w: 3.05, h: 0.4, fontSize: 17, bold: true, color: WHITE });
   txt(s, "SF and Pune, plus New York and Chicago from real trip data · people with hidden habits · offers, rejections, cancellations · 7–14 day seasons where drivers quit",
     { x: 5.15, y: 3.05, w: 3.05, h: 1.6, fontSize: 13, color: "D6DCE8" });
-  txt(s, "The referee: every method is run here", { x: 5.15, y: 4.95, w: 3.05, h: 0.6, fontSize: 13, bold: true, color: PEACH });
+  txt(s, "Every method is tested here", { x: 5.15, y: 4.95, w: 3.05, h: 0.6, fontSize: 13, bold: true, color: PEACH });
   arrow(s, 4.5, 4.1, 4.93, 4.1, { color: ORANGE, width: 2.5 });
   arrow(s, 8.85, 4.1, 8.42, 4.1, { color: BLUE, width: 2.5 });
   // B
@@ -262,7 +262,7 @@ section("Opening");
   chip(s, 9.1, 2.0, 0.7, 0.45, "B", BLUE, WHITE, 16);
   txt(s, "Learned world model", { x: 9.95, y: 2.02, w: 2.7, h: 0.45, fontSize: 17, bold: true, color: NAVY });
   bullets(s, ["Learn pΘ(future | now, actions) from logs", "Every driver, rider and road as a token",
-    "Train platform and driver agents inside it", "Carry them out in the simulator", "Story: three model generations"],
+    "Train platform and driver agents inside it", "Run them in the simulator", "Three versions of the model"],
     { x: 9.1, y: 2.7, w: 3.45, h: 3.5, fontSize: 14 });
   txt(s, "Same yardstick for both: riders served, rider wait, driver envy, income of the lowest earners, fairness, quits",
     { x: 0.6, y: 6.55, w: 12.1, h: 0.4, fontSize: 13, color: NAVY, italic: true, align: "center" });
@@ -512,7 +512,7 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
   foot(s, "outputs/ccd/50_summary.csv · seeds 21–23 × 7 days, paired by seed · all CCD differences shown are beyond 2 s.e.");
 }
 {
-  const s = content("CCD · every day, every seed", "The gain is not an average of good and bad days: it holds on 21 of 21 days",
+  const s = content("CCD · every day, every seed", "Less queue-jumping on every day: 21 of 21 seed-days in both cities",
     "Daily envy averaged over the 3 held-out seeds. Under the nearest-driver rule envy rises during the week as the driver pool grows; under CCD it stays flat and low. Counting seed-days (3 seeds × 7 days per city): CCD has less envy on 21 of 21 in both cities, and a higher lowest-10% income on 20 of 21 in both cities. The price is paid every day too: rider wait is higher on 21 of 21 (SF) and 20 of 21 (Pune) seed-days, by 5-15 s. Quits did not change measurably. Closer drivers are never skipped by more than 60 s, by construction.");
   const D = ["1", "2", "3", "4", "5", "6", "7"];
   claim(s, 0.6, 1.7, 6.0, "San Francisco: queue-jumping per driver-hour, by day");
@@ -542,10 +542,10 @@ divider("02", "Solution A: Contest-Credit Dispatch", "A deterministic rule that 
 
 // ================================================================== SOLUTION B
 section("Solution B: world model");
-divider("03", "Solution B: a learned world model", "Learn how the city responds to decisions, then train the platform's and the drivers' decisions inside it. Three model generations, each forced by what the last could not do",
+divider("03", "Solution B: a learned world model", "Learn how the city responds to decisions, then train the platform's and the drivers' decisions inside it. The model went through three versions, each fixing a problem with the one before",
   "This section follows the project in order, with the reason for each design choice.");
 {
-  const s = content("Solution B · at a glance", "Learn the city from logs, train decisions inside the learned city, test them in the real one",
+  const s = content("Solution B · at a glance", "Learn the city from logs, train decisions in the learned model, test them in the simulator",
     "Four stages. The simulator plays reality and produces logs. The world model learns from those logs what each person does in the next 30 seconds, given the platform's action. Agents (the platform's matching or repositioning, or the drivers themselves) are trained by trying actions inside the world model, which is fast and can replay the same moment with different decisions. Finally, every trained agent is carried out in the simulator on unseen days, which is the real test.");
   const st = [["1 · Simulator", "plays reality", "road maps; people with hidden habits", "logs of every offer, answer, trip and cancel", false],
     ["2 · World model", "learned from the logs", "state of every driver, rider, road + the platform's action", "probability of each event in the next 30 s", true],
@@ -578,12 +578,12 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
   txt(s, "pΘ( future observations, events  |  everything known now,  platform actions )", { x: 0.8, y: 1.95, w: 11.7, h: 0.95, fontSize: 24, bold: true, color: WHITE, align: "center", valign: "middle" });
   [["1 · Predict", "what every driver and rider does next, and hours ahead"], ["2 · Respond", "to the platform's actions as the real city would"],
     ["3 · Decide", "train policies inside it that work in the real city"]].forEach(([h, b], i) => card(s, 0.6 + i * 4.1, 3.3, 3.9, 1.4, h, b));
-  card(s, 0.6, 4.95, 12.1, 1.65, "Why a simulator first", "Real trip data (e.g. NYC taxis) has no persistent driver identities, no offers or rejections and no platform actions, and cannot replay the same morning with another decision. The simulator generates the training logs; the model never sees its code; and it is the referee for every what-if.", { bodySize: 13 });
+  card(s, 0.6, 4.95, 12.1, 1.65, "Why a simulator first", "Real trip data (e.g. NYC taxis) has no persistent driver identities, no offers or rejections and no platform actions, and cannot replay the same morning with another decision. The simulator generates the training logs; the model never sees its code; and every what-if is checked in it.", { bodySize: 13 });
   foot(s, "formulations/01_all_inputs_formulation.md");
 }
 // timeline
 {
-  const s = content("World model · how it evolved", "Seven steps, each one forced by what the last one could not do",
+  const s = content("World model · how it evolved", "How the work progressed, in seven steps",
     "Model 1 (zone counts) was stable but blind to actions. Model 2 (a fine grid) was sharp for 20 minutes but its action effects were 10 times too small. Model 3 models each person and fixed that. Then decisions were trained in it: repositioning, matching, and drivers as agents. Making drivers' choices matter needed a redesigned market, then larger and finally more realistic driver policies.");
   const st = [["Sep 27 – Oct 5", "The world", "Simulator on real cities; two fairness papers reproduced"], ["Oct 5", "Model 1", "Counts per zone (GRU): stable, ignores actions"],
     ["Oct 15 – 17", "Model 2", "64 × 64 grid transformer: action effects ~10× too small"], ["Oct 18", "Model 3", "Every driver, rider, road: responds to orders correctly"],
@@ -597,7 +597,7 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
     txt(s, h, { x, y: 2.95, w: 1.65, h: 0.35, fontSize: 15, bold: true, color: NAVY });
     txt(s, b, { x, y: 3.35, w: 1.6, h: 1.4, fontSize: 12, color: INK2 });
   });
-  card(s, 0.6, 5.0, 12.1, 1.55, "The thread", "Each failure set the next design: counts hid who responds to an order → model each person; a learned agent collapsed to 'never move' → imitate first, then RL; drivers learned 'take the first ride' → redesign the market until choosing pays → give drivers a realistic view.", { bodySize: 13 });
+  card(s, 0.6, 5.0, 12.1, 1.55, "Why each step came next", "Zone counts could not show which drivers follow an order, so model 3 models each person. The RL agent learned to never move, so it imitated the platform's rule first. Drivers learned to always take the first ride, so the market was changed until choosing paid, and then drivers were given a more realistic view.", { bodySize: 13 });
   foot(s, "outputs/wm2/STEPS.md, outputs/wm3/STEPS.md · scripts/01–49");
 }
 // WM1
@@ -608,18 +608,18 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
   bars(s, 0.6, 2.15, 6.0, 3.1, ["Next 5 min", "1 hour ahead"], [["GRU model", [0.338, 0.456]], ["Persistence", [0.678, 1.006]]], { fmt: "0.00", colors: [BLUE, RULE] });
   claim(s, 6.85, 1.75, 5.85, "But it ignores decisions: error with and without actions");
   bars(s, 6.85, 2.15, 5.85, 3.1, ["With actions", "Actions removed"], [["error", [0.341, 0.344]]], { fmt: "0.000", colors: [ORANGE] });
-  card(s, 0.6, 5.45, 12.1, 1.2, "Design choice → next step", "If removing the actions changes nothing, the model cannot answer 'what if we do X'. Next: a much finer grid and a transformer, hoping action effects show up at higher resolution.", { bodySize: 13 });
+  card(s, 0.6, 5.45, 12.1, 1.2, "What came next", "If removing the actions changes nothing, the model cannot answer 'what if we do X'. Next: a much finer grid and a transformer, to see if action effects show up at higher resolution.", { bodySize: 13 });
   foot(s, "world/wm_models.py, scripts/06_wm_experiments.py · 15 cities, 405 simulated days · error = negative log-likelihood on held-out days");
 }
 // WM2 + wall
 {
-  const s = content("World model 2 · the wall", "A 64 × 64 grid transformer: sharp for 20 minutes, but orders barely register",
+  const s = content("World model 2 · grid transformer", "A 64 × 64 grid transformer: sharp for 20 minutes, but orders barely register",
     "22 channels per grid cell, one spatio-temporal transformer for both cities. Next 5 min error .095 vs climatology .115 in SF. The test: the simulator replays the same morning with and without an order moving 80 drivers (Pune). In reality 40 more idle drivers arrive at the target; the best grid model predicts 4, in the right place but about ten times too small. Reason: 30% of orders are declined and who follows is a hidden trait of each driver; a count per cell cannot know it.");
   claim(s, 0.6, 1.75, 6.4, "Order to move 80 drivers (Pune): extra idle drivers at the target");
   bars(s, 0.6, 2.15, 6.4, 3.6, ["Simulator (truth)", "Grid world model"], [["drivers", [40, 4]]], { fmt: "0", colors: [NAVY], extra: { chartColors: [NAVY, ORANGE] } });
   card(s, 7.3, 1.8, 5.4, 1.45, "It learned the city", "Next 5 min error .095 vs .115 for the historical average (SF).", { bodySize: 13 });
   card(s, 7.3, 3.4, 5.4, 1.45, "But not the actions", "Right place, about 10× too small. Planning with it never beat simple rules.", { bodySize: 13 });
-  card(s, 7.3, 5.0, 5.4, 1.65, "Why → the pivot", "30% of orders are declined, and who follows is a habit of each driver. A count per square cannot know it: model each person.", { dark: true, bodySize: 13 });
+  card(s, 7.3, 5.0, 5.4, 1.65, "Why it failed, and what came next", "30% of orders are declined, and whether a driver follows is a habit of that driver. A count per grid cell cannot capture this, so the next model tracks each person.", { dark: true, bodySize: 13 });
   foot(s, "world/wm2/, scripts/11–14 · outputs/wm2/step4d_cf2");
 }
 // WM3 state
@@ -661,7 +661,7 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
 }
 // next step + bugs
 {
-  const s = content("World model 3 · next 30 s, and four silent bugs", "It beats each person's historical rate, once four label leaks were fixed",
+  const s = content("World model 3 · next 30 s, and four data bugs", "It beats each person's historical rate, once four label leaks were fixed",
     "11 of 12 event heads beat historical rate tables in SF and 12 of 12 in Pune, and probabilities are calibrated. Each bug was found by a check against the simulator, not by the training loss. The first two are leaks from how data is logged; the last two only appear when comparing two imagined futures that differ by one action.");
   table(s, [["Test NLL (lower is better)", "SF model", "rates", "Pune model", "rates"], ["Answer to an offer", ".533", ".552", ".616", ".652"],
     ["Where it repositions", ".22", "3.29", ".83", "3.81"], ["Rider cancels", ".0332", ".0360", ".0365", ".0474"], ["New requests", ".105", ".109", ".231", ".239"]],
@@ -671,7 +671,7 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
     ["One dice for the whole city", "Two futures drew unrelated luck (±45 pickups) → a random number per entity (noise 3)"],
     ["Demand watched the drivers", "Moving drivers invented 10–17% more requests → demand encoder that sees no supply"]];
   bugs.forEach(([h, b], i) => card(s, 6.9 + (i % 2) * 2.95, 1.8 + Math.floor(i / 2) * 2.45, 2.8, 2.3, h, b, { headSize: 14, bodySize: 12 }));
-  card(s, 0.6, 4.15, 6.0, 2.4, "Design choice", "Every fix was verified against the simulator. Common random numbers per entity are what make what-if comparisons meaningful at all: without them, one action's effect drowns in luck.", { bodySize: 13 });
+  card(s, 0.6, 4.15, 6.0, 2.4, "Design choice", "Every fix was checked against the simulator. Giving each entity its own random numbers is what makes what-if comparisons work; without it, one action's effect is lost in random noise.", { bodySize: 13 });
   foot(s, "scripts/19_wm3_eval.py · features.q_base, state.DayLog._untruncate, rollout.keyed_uniform, model exo flag");
 }
 // imagination + actions
@@ -700,16 +700,16 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
   foot(s, "world/wm3/rollout.py · scripts/20_wm3_rollout.py, 22_wm3_twins.py, 23_wm3_counterfactual.py");
 }
 // decisions divider
-divider("04", "From predictor to decision maker", "Train decisions inside the world model, then carry them out in the simulator: repositioning, matching, and drivers as agents",
+divider("04", "Training decisions in the world model", "Train decisions inside the world model, then carry them out in the simulator: repositioning, matching, and drivers as agents",
   "The world model becomes the place where decisions are trained by reinforcement learning (GRPO), and every trained decision is executed in the real simulator.");
 {
-  const s = content("Decisions · repositioning with RL", "Pure RL learned one thing: never move. Imitation first, then RL, fixed it",
+  const s = content("Decisions · repositioning with RL", "RL alone learned to never move; imitation first, then RL, worked",
     "A head on the model's tokens chooses, every 5 minutes, whether each idle driver stays or goes to a zone within 15 minutes. Reward: pickups plus drivers' fair-earnings welfare, measured in the simulator on unseen days. Why pure RL collapsed: one driver's move changes the reward by about 0.03 over 20 minutes, but the noise is 3 to 7, because one changed match ripples through later matches. As with language models: imitate the platform's rule first, then fine-tune with GRPO kept close to it.");
   claim(s, 0.6, 1.75, 7.2, "Reward in the simulator, SF unseen days (higher is better)");
   bars(s, 0.6, 2.15, 7.2, 3.3, ["RL only", "Imitation + RL", "Platform's rule"], [["reward", [0.5, 23.8, 25.0]]], { fmt: "0.0", colors: [BLUE] });
-  card(s, 8.1, 1.8, 4.6, 1.75, "Why RL alone failed", "One move's effect (≈ 0.03) drowns in noise (3–7): the agent learns that not moving is safest.", { bodySize: 13 });
+  card(s, 8.1, 1.8, 4.6, 1.75, "Why RL alone failed", "One move's effect (≈ 0.03) is much smaller than the noise (3–7), so the agent learns that not moving is safest.", { bodySize: 13 });
   card(s, 8.1, 3.7, 4.6, 1.75, "Pretraining helps", "Built on the world model's network: +10 reward over the same network from random weights.", { bodySize: 13 });
-  card(s, 0.6, 5.65, 12.1, 1.0, null, "Design choice: delayed, noisy rewards need a demonstrated start. Imitation + RL reaches the platform's rule with fewer moves (113 vs 196), but does not beat it.", { dark: true, bodySize: 13 });
+  card(s, 0.6, 5.65, 12.1, 1.0, null, "Lesson: when rewards are delayed and noisy, start from imitation. Imitation + RL matches the platform's rule with fewer moves (113 vs 196), but does not beat it.", { dark: true, bodySize: 13 });
   foot(s, "world/wm3/agent.py, scripts/26–30 · executed in the simulator on 20 SF and 12 Pune unseen days");
 }
 {
@@ -758,7 +758,7 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
   claim(s, 0.6, 3.35, 7.0, "Gain per choice over taking the first ride (fares)");
   bars(s, 0.6, 3.75, 7.0, 2.9, ["SF: most pay per minute", "SF: learned value", "Pune: learned value"], [["gain", [0.32, 0.21, 0.04]]], { fmt: "+0.00", colors: [BLUE] });
   card(s, 7.9, 1.8, 4.8, 2.4, "Richer drivers", "Private goals: daily income target, shift length, pull home late in the shift, cost per km. Actions: wait, take one of 6 rides, or drive to one of 3 busy nearby zones.", { bodySize: 13 });
-  card(s, 7.9, 4.4, 4.8, 2.25, "Design choice", "Train only once the market offers a real choice: what a perfect chooser could gain must exceed the noise of the training signal.", { bodySize: 13, dark: true });
+  card(s, 7.9, 4.4, 4.8, 2.25, "Design choice", "Only train once drivers have a real choice: the most a driver could gain by choosing well must be larger than the noise in training.", { bodySize: 13, dark: true });
   foot(s, "scripts/40_wm3_market_probe.py, 41_wm3_market_tune.py");
 }
 {
@@ -776,7 +776,7 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
   stat(s, 10.6, 1.85, 2.1, "+11%", "same, Pune (6 of 6 days)");
   stat(s, 8.3, 3.3, 2.1, "+12% / +5%", "pickups with every driver on it");
   stat(s, 10.6, 3.3, 2.1, "−0.11", "others' net per hour, SF: the agents compete");
-  card(s, 8.3, 4.8, 4.4, 1.85, "What this shows", "Once choice matters, drivers compete for rides and some gain at others' cost: the competition CCD settles by rule.", { bodySize: 13 });
+  card(s, 8.3, 4.8, 4.4, 1.85, "What this shows", "When choice matters, drivers compete for rides and some gain at others' expense. This is the competition CCD is designed to handle.", { bodySize: 13 });
   foot(s, "scripts/42_wm3_driver2_grpo.py, 43_wm3_driver2_execute.py · round-20 agent, simulator");
 }
 {
@@ -787,13 +787,13 @@ divider("04", "From predictor to decision maker", "Train decisions inside the wo
   bars(s, 0.6, 2.15, 6.0, 2.8, L, [["SF", [0.887, 0.644, 0.902]]], { fmt: "+0.00", colors: [BLUE] });
   claim(s, 6.75, 1.75, 5.95, "Pune: gain over taking the first ride (net per hour)");
   bars(s, 6.75, 2.15, 5.95, 2.8, L, [["Pune", [0.067, 0.057, 0.036]]], { fmt: "+0.000", colors: [ORANGE] });
-  card(s, 0.6, 5.15, 6.0, 1.5, "Training fixes that size forced", "Bounded update (log-ratio ±20, dual clip c = 3); a limit on how far each round may move the policy; out-of-memory retries.", { bodySize: 13 });
+  card(s, 0.6, 5.15, 6.0, 1.5, "Fixes needed to train large policies", "Bounded update (log-ratio ±20, dual clip c = 3); a limit on how far each round may move the policy; out-of-memory retries.", { bodySize: 13 });
   card(s, 6.75, 5.15, 5.95, 1.5, "Why size did not help", "All three saw the same inputs (16 numbers per ride, 9 per move, 19 about the driver). A bigger model had nothing new to learn from.", { bodySize: 13, dark: true });
   foot(s, "scripts/45, 46 · outputs/wm3/stage7b · differences between sizes are within noise");
 }
 {
-  const s = content("Driver market · why drivers still take the first rider", "Drivers wait rarely because waiting rarely pays, and the policy cannot see when it would",
-    "Even in the tuned market, menus hold 1.5 to 3 rides, declining always cost 0.13 to 0.57 fares, and after training the first ride is still taken 57 to 91% of the time. A real driver decides to wait from things the policy never saw: a demand forecast, how many drivers compete nearby, time left in the shift, its own recent luck. Hence the next step: a larger policy with a richer, more realistic view.");
+  const s = content("Driver market · why drivers still take the first rider", "Waiting rarely pays, and the policy cannot see when it would",
+    "Even in the tuned market, menus hold 1.5 to 3 rides, declining always cost 0.13 to 0.57 fares, and after training the first ride is still taken 57 to 91% of the time. A real driver decides to wait from things the policy never saw: a demand forecast, how many drivers compete nearby, time left in the shift, its own recent luck. So the next step: a larger policy with a richer, more realistic view.");
   const reasons = [["Waiting costs", "a declined ride is gone; idle minutes earn nothing; declining cost 0.13–0.57 fares"],
     ["Few real alternatives", "1.5–3 rides per menu, and the next menu may be worse"], ["Blind to the future", "no forecast, no view of nearby competition, no shift clock"]];
   reasons.forEach(([h, b], i) => card(s, 0.6, 1.8 + i * 1.6, 5.4, 1.45, h, b, { bodySize: 13 }));
@@ -851,7 +851,7 @@ divider("05", "Both solutions in New York and Chicago", "Two new cities built fr
   foot(s, "scripts/51_od_prepare.py · world/hd/demand.py ODDemand · world/cities.py nyc_hd, chi_hd · slides/figures/make_city_maps.py");
 }
 {
-  const s = content("New cities · CCD", "CCD carries over unchanged: queue-jumping −79% in New York and −87% in Chicago",
+  const s = content("New cities · CCD", "CCD works unchanged in the new cities: queue-jumping −79% in New York and −87% in Chicago",
     "Same protocol as SF and Pune: held-out seeds 21-23, 7-day seasons from 3 March 2025 with driver churn, paired by seed with the nearest-driver rule; delta = 60 s. Queue-jumping (envy) per driver-hour: New York 0.794 -> 0.164 (-79%), Chicago 0.640 -> 0.081 (-87%); lower on 21 of 21 seed-days in both cities. Riders served -0.5 / -0.2 points; rider wait +0.16 min (9 s) / +0.10 min (6 s). Lowest-10% net pay per hour +4.8% New York (higher on 17 of 21 days), +15.5% Chicago (21 of 21). The queue (longest-waiting-first) again removes envy but loses 6-7 points of riders served and adds 2.2 minutes of wait.");
   const L = ["Nearest driver", "CCD 30 s", "CCD 60 s", "Queue"];
   const cw = 5.95, ch = 2.2;
@@ -879,7 +879,7 @@ divider("05", "Both solutions in New York and Chicago", "Two new cities built fr
   stat(s, 6.75, 4.2, 2.9, "+14% / +9%", "agent drivers' net per hour, NYC / Chicago (6 of 6 days each)", BLUE);
   stat(s, 9.8, 4.2, 2.9, "−0.03 / −0.02", "other drivers' net per hour: the agents compete", ORANGE);
   card(s, 0.6, 4.95, 6.0, 1.75, "Same pipeline, new cities", "72 simulator days per city → world model fine-tuned on 4 cities → 0.6M policy, 20 GRPO rounds in imagination → tested in the simulator. Nothing was tuned per city except the pay scale.", { bodySize: 12.5 });
-  card(s, 6.75, 5.55, 5.95, 1.15, null, "As in SF and Pune: the gain is real, and it comes partly from other drivers, the competition CCD settles by rule.", { dark: true, bodySize: 12.5 });
+  card(s, 6.75, 5.55, 5.95, 1.15, null, "As in SF and Pune, part of the agents' gain comes from other drivers. This is the competition CCD is designed to handle.", { dark: true, bodySize: 12.5 });
   foot(s, "scripts/17, 18 (wm3_exo4), 25, 42 (drv2_nc), 43 · outputs/wm3/stage7b/eval_drv2_nc.csv · data/{nyc_hd,chi_hd}/wm3_rl/exec7b");
 }
 
@@ -887,7 +887,7 @@ section("Evaluations");
 divider("06", "Evaluations", "Is the learned model really a world model? And how do the two solutions compare on the same yardstick?",
   "Ten world-model criteria from the literature, each tested against the simulator on unseen days, followed by the joint evaluation of both solutions.");
 {
-  const s = content("Evaluation · eight hours alone and shocks", "On track for 8 hours but drifting; supply shocks right in size, price shocks a third",
+  const s = content("Evaluation · 8-hour rollouts and shocks", "Stays close for 8 hours but drifts; supply shocks about right, price shocks a third of the true size",
     "960 steps on its own predictions from 06:30 on fresh seasons: error of SF pickups after 8 hours .096 against .115 for the historical average and .497 for persistence; it drifts +6 to 12% after about 3 hours, and its futures spread too little. Shocks never seen in training (SF): 60% of idle drivers logging off, pickups -102 in the simulator vs -80 predicted; prices x1.5, -84 vs -28, because training prices were mostly 1.0 to 1.3x.");
   claim(s, 0.6, 1.75, 6.0, "Error after 8 imagined hours, SF pickups (lower is better)");
   bars(s, 0.6, 2.15, 6.0, 3.0, ["World model", "Historical average", "Persistence"], [["error", [0.096, 0.115, 0.497]]], { fmt: "0.000", colors: [BLUE] });
@@ -898,7 +898,7 @@ divider("06", "Evaluations", "Is the learned model really a world model? And how
   foot(s, "scripts/35_wm3_long_rollout.py, 36_wm3_shock.py · outputs/wm3/stage8");
 }
 {
-  const s = content("Evaluation · decisions", "If imagination says policy A beats B, the real city agrees",
+  const s = content("Evaluation · decisions", "When the world model ranks one policy above another, the simulator almost always agrees",
     "Test: 11 policies (the platform's rule and trained agents) are each scored in imagination and in the simulator on the same unseen SF days. Of the 27 pairs whose real difference is clear, 26 are ordered the same way in imagination; the correlation between imagined and real policy means is .90. Imagination overrates some policies (menus +33 imagined vs +20 real), so use it to rank, then confirm in the real city.");
   box(s, 0.6, 2.2, 2.6, 1.6, "11 policies", "platform's rule and trained agents", { bs: 12.5 });
   arrow(s, 3.22, 2.6, 3.75, 2.15, { color: ORANGE, width: 2 });
@@ -932,7 +932,7 @@ divider("06", "Evaluations", "Is the learned model really a world model? And how
   foot(s, "outputs/wm3/stage8/37_scorecard.json · verdict: a hybrid world model, close; not met: uncertainty");
 }
 {
-  const s = content("Evaluation · both solutions, one yardstick", "The final comparison: deterministic rule vs learned agents vs today's rule",
+  const s = content("Evaluation · comparing both solutions", "CCD, the driver agents and the nearest-driver rule side by side",
     "What exists so far for each solution, and where they are not yet comparable. Values are SF / Pune. The 0.6M agent column comes from the demand x3 menu market, single days; its envy, fairness and quit metrics were not measured.");
   table(s, [["Metric (season, held-out seeds)", "Nearest driver", "CCD (δ = 60 s)", "Driver agents (0.6M)", "Driver agents (105M v3)"],
     ["Riders served", "baseline", "−0.2 / −0.1 pts (SF / Pune)", "pickups +12% / +5% (all drivers on it)", "simulator test after round 30"],
@@ -942,7 +942,7 @@ divider("06", "Evaluations", "Is the learned model really a world model? And how
     ["Fairness of income (Jain, Gini)", "baseline", "Jain +.015 / +.013", "not measured", "—"],
     ["Drivers quitting over the season", "baseline", "+0.2 / −0.8 (n.s.)", "single days: no seasons", "—"]],
     { x: 0.6, y: 1.75, w: 12.1, colW: [3.1, 2.0, 2.3, 2.5, 2.2], fontSize: 12.5, rowH: 0.45 });
-  card(s, 0.6, 5.3, 12.1, 1.45, "Not yet one yardstick", "CCD was tested in 7-day seasons of the normal market (seeds 21–23); the driver agents on single unseen days of the demand × 3 menu market. Both carry over to New York and Chicago (CCD envy −79% / −87%; agents +14% / +9%). Next: run the agents through the same season harness (envy, lowest-10% income, quits).", { bodySize: 13 });
+  card(s, 0.6, 5.3, 12.1, 1.45, "Not yet directly comparable", "CCD was tested in 7-day seasons of the normal market (seeds 21–23); the driver agents on single unseen days of the demand × 3 menu market. Both also work in New York and Chicago (CCD envy −79% / −87%; agents +14% / +9%). Next: run the agents through the same season harness (envy, lowest-10% income, quits).", { bodySize: 13 });
   foot(s, "outputs/ccd/ccd_report.html · outputs/wm3/stage7b");
 }
 
@@ -953,8 +953,8 @@ section("Closing");
     "The simulator and the learning methods (transformers, GRPO) are existing tools. The claims are the CCD algorithm and its happiness measurement, and the entity-level hybrid world model with decisions trained in imagination and verified in the simulator, including the market redesign that made driver choice matter.");
   card(s, 0.6, 1.8, 6.0, 4.8, "A · Contest-Credit Dispatch (new algorithm)", null);
   bullets(s, ["Contests: interchangeable drivers defined from each rider's own pickup slack; a hard per-ride bound on rider cost, zero after 5 min",
-    "A free clock kept through rejections and repositioning as the priority: with contests, this gives the whole effect in ablations",
-    "Tested and reported honestly: zero-sum credits and value allocation are neutral on these metrics",
+    "Priority by a free clock that is kept through rejections and repositioning: together with contests, this gives all of the effect in ablations",
+    "Ablations show that zero-sum credits and value allocation make no measurable difference",
     "Driver-centred measurement: envy, skipped-closer and waiting events, identical for all policies, in seasons with churn",
     "Holds in four cities: envy −80% SF, −73% Pune, −79% New York, −87% Chicago"],
     { x: 0.85, y: 2.4, w: 5.55, h: 4.1, fontSize: 13.5 });
@@ -969,7 +969,7 @@ section("Closing");
   const s = content("Next steps", "From here to the final evaluation",
     "Ordered by what the semester evaluation needs first: finish the CCD seasons and the 105M run, then compare both on one yardstick, then fix the world model's known gaps.");
   table(s, [["#", "Step", "Why"], ["1", "Simplify CCD to contests + free clock; test credits where contests repeat more", "Ablations: credits and value allocation added nothing measurable"],
-    ["2", "Finish the 105M v3 driver policy (round 20 of 30: +0.18 SF); simulator test; v3 inputs on 0.6M", "Does realism teach drivers when to wait, or only need more rounds?"],
+    ["2", "Finish the 105M v3 driver policy (round 20 of 30: +0.18 SF); simulator test; v3 inputs on 0.6M", "Does the richer input help drivers learn when to wait, or does it just need more rounds?"],
     ["3", "Joint evaluation: CCD vs driver agents vs nearest driver", "One yardstick for both solutions"],
     ["4", "CCD inside the world model: train drivers against CCD", "How drivers adapt when competition is settled fairly"],
     ["5", "Day-level hidden factor; demand that stops reading its own imagined requests", "World model: spread of futures and drift"],
@@ -981,7 +981,7 @@ section("Closing");
   const s = pres.addSlide({ masterName: "COVER", sectionTitle: SEC });
   s.addImage({ path: path.join(IMG, "map.jpg"), x: 6.4, y: 0, w: 6.93, h: 7.5, sizing: { type: "cover", w: 6.93, h: 7.5 }, transparency: 55, altText: "Road networks" });
   txt(s, "Thank you", { x: 0.7, y: 2.3, w: 5.6, h: 1.0, fontSize: 40, bold: true, color: WHITE });
-  txt(s, "A deterministic rule that settles driver competition with a bounded rider cost, and a learned world model in which platform and drivers learn to decide, both tested in a simulated city on real roads.",
+  txt(s, "A deterministic rule that settles driver competition with a bounded rider cost, and a learned world model used to train the platform's and drivers' decisions, both tested in a simulated city on real roads.",
     { x: 0.7, y: 3.45, w: 5.4, h: 1.6, fontSize: 16, color: "D6DCE8" });
   txt(s, "github.com/daksh1053/ride_world · Questions?", { x: 0.7, y: 6.4, w: 6, h: 0.4, fontSize: 14, color: PEACH, bold: true });
 }

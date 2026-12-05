@@ -567,8 +567,8 @@ divider("03", "Solution B: a learned world model", "Learn how the city responds 
 }
 {
   const s = content("Solution B · architecture", "Figure 2. The entity world model (a) and the decision layer trained inside it (b)",
-    "(a) One imagined step: the state is tokenised (one token per driver, request, zone), a distance-biased transformer encodes it, event heads give each entity's probabilities, a sampler draws events with one random number per entity, coded rules move cars and set fares, and the new state is fed back. (b) The driver policy reads one driver's tokens and picks an action; GRPO branches every action from the same moment, rolls the world model 45 minutes with the same random numbers, and pushes the policy toward the actions with higher utility for that driver. The trained policy is then run in the simulator on unseen days.");
-  img(s, "fig_wm.png", 0.6, 1.6, 12.1, 5.3, "Architecture of the world model and the driver decision layer");
+    "(a) One imagined step: the state is tokenised (one token per driver, request, zone), a distance-biased transformer encodes it, event heads give each entity's probabilities, a sampler draws events with one random number per entity, coded rules move cars and set fares, and the new state is fed back. The platform action a_t comes from heads on the same transformer that match riders and move idle drivers; they were trained by imitating the platform's rule and then with GRPO in imagination (stages 5-6), and the pretrained model beat one trained from scratch. (b) The driver policy reads one driver's tokens and picks an action; GRPO branches every action from the same moment, rolls the world model 45 minutes with the same random numbers, and pushes the policy toward the actions with higher utility for that driver. The trained policy is then run in the simulator on unseen days.");
+  img(s, "fig_wm.png", 0.6, 1.6, 12.1, 5.3, "Architecture of the world model (its platform heads trained with imitation then GRPO) and the driver decision layer trained with GRPO");
   foot(s, "Figure 2 · slides/figures/make_figures.py · world/wm3/model.py, rollout.py, drivers2.py · scripts/42");
 }
 {

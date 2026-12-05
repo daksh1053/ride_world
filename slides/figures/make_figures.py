@@ -1,5 +1,5 @@
 """Paper-style architecture figures (SVG -> PNG via headless Chrome).
-fig_ccd.png: Contest-Credit Dispatch.   fig_wm.png: entity world model (a) + driver policy trained with GRPO (b)."""
+fig_ccd.png: Contest-Credit Dispatch.   fig_wm.png: entity world model (a; its platform heads trained with imitation then GRPO) + driver policy trained with GRPO (b)."""
 import math, pathlib, subprocess
 
 OUT = pathlib.Path(__file__).parent
@@ -206,6 +206,8 @@ def fig_wm():
     f.t(346, 178, "distance bias", 13, INK)
     f.t(346, 205, "× 4", 16, NAVY, math=True)
     f.t(346, 300, "a<tspan baseline-shift='sub' font-size='12'>t</tspan>  platform action", 15, PURP, math=True)
+    f.t(340, 320, "own match + move heads:", 12, PURP)
+    f.t(340, 336, "imitation, then GRPO", 12, PURP)
     f.arrow([(346, 285), (346, 245)], PURP)
     # bias inset
     f.grid(440, 255, 5, 5, 10, lambda i, j: mix("#FFFFFF", NAVY, max(0, 1 - abs(i - j) / 3)))
@@ -249,14 +251,19 @@ def fig_wm():
     f.arrow([(1150, 215), (1150, 360), (110, 360), (110, 265)], MUTED, 1.5, "6 4")
     f.t(630, 352, "autoregressive: 120 steps = one imagined hour", 14, MUTED)
     # side note (a)
-    f.rect(1260, 70, 410, 230, fill="#FBF8F3", stroke=GRID, sw=1, r=12)
-    f.t(1280, 102, "Learned", 15, NAVY, "start", 700)
-    f.t(1280, 126, "every human decision and all demand", 14, INK, "start")
-    f.t(1280, 162, "Coded", 15, NAVY, "start", 700)
-    f.t(1280, 186, "driving, routing, fares, request lifecycle", 14, INK, "start")
-    f.t(1280, 222, "Common random numbers", 15, NAVY, "start", 700)
-    f.t(1280, 246, "two imagined futures differ only by", 14, INK, "start")
-    f.t(1280, 266, "the decision, not by luck", 14, INK, "start")
+    f.rect(1260, 55, 410, 320, fill="#FBF8F3", stroke=GRID, sw=1, r=12)
+    f.t(1280, 84, "Learned", 15, NAVY, "start", 700)
+    f.t(1280, 106, "every human decision and all demand", 14, INK, "start")
+    f.t(1280, 138, "Coded", 15, NAVY, "start", 700)
+    f.t(1280, 160, "driving, routing, fares, request lifecycle", 14, INK, "start")
+    f.t(1280, 192, "Common random numbers", 15, NAVY, "start", 700)
+    f.t(1280, 214, "two imagined futures differ only by", 14, INK, "start")
+    f.t(1280, 232, "the decision, not by luck", 14, INK, "start")
+    f.t(1280, 264, "Platform decisions: GRPO on the world model", 15, PURP, "start", 700)
+    f.t(1280, 286, "heads on the same transformer match riders", 14, INK, "start")
+    f.t(1280, 304, "and move idle drivers; imitation of the", 14, INK, "start")
+    f.t(1280, 322, "platform's rule, then GRPO in imagination", 14, INK, "start")
+    f.t(1280, 346, "the pretrained model beat one from scratch", 13, MUTED, "start")
     # (b)
     f.line([(20, 400), (1680, 400)], GRID, 1)
     f.t(20, 440, "(b) Driver policy trained inside the world model with GRPO", 20, NAVY, "start", 700)
